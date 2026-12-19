@@ -98,18 +98,18 @@
                 dw: Math.min(cel.drio, cel.dcosta), dr: cel.drio, dc: cel.dcosta, pendiente: M.gradosDeGradiente(cel.grad) };
       return { vs: vs, pga: a, pgv: v, svel: SH.valor(g, "svel", lon, lat), u: M.usgs(b, { topes: S.topes, pendiente: S.p5 }), g: M.zhuGeneral(b), c: M.zhuCostero(b) };
     }
-    var h = "<h3>Sitios con licuefacción observada</h3><div class='tabla'><table><thead><tr><th>Sitio</th><th class='num'>PGA (g)</th><th class='num'>PGV (cm/s)</th><th class='num'>Vs30 aquí / USGS</th><th class='num'>P USGS</th><th class='num'>P general</th><th class='num'>P costero</th></tr></thead><tbody>";
+    var h = "<h3>Sitios con licuefacción observada</h3><div class='tabla'><table><thead><tr><th>Sitio</th><th class='num'>PGA (g)</th><th class='num'>PGV (cm/s)</th><th class='num'>Vs30 aquí / USGS</th><th class='num'>P USGS</th><th class='num'>Área USGS</th><th class='num'>P general</th><th class='num'>P costero</th></tr></thead><tbody>";
     var sobre = { u: 0, g: 0, c: 0 }, nobs = 0;
     OBS.forEach(function (o) {
       var cel = K.puntoTierra(o.lon, o.lat), r = cel ? eval1(cel, o.lon, o.lat) : null;
-      if (!r) { h += "<tr><td>" + o.n + "</td><td colspan='6'>fuera del ShakeMap o de las capas</td></tr>"; return; }
+      if (!r) { h += "<tr><td>" + o.n + "</td><td colspan='7'>fuera del ShakeMap o de las capas</td></tr>"; return; }
       nobs++;
       ["u", "g", "c"].forEach(function (k) { if (r[k].P >= um) sobre[k]++; });
       h += "<tr><td>" + o.n + " <span class='nota'>(" + o.q + ")</span><br><span class='nota'>" + o.t + "</span></td><td class='num'>" + f(r.pga, 2) + "</td><td class='num'>" + f(r.pgv, 0) +
-        "</td><td class='num'>" + f(r.vs, 0) + " / " + f(r.svel, 0) + "</td><td class='num'>" + f(r.u.P, 2) + "</td><td class='num'>" + f(r.g.P, 2) + "</td><td class='num'>" + f(r.c.P, 2) + "</td></tr>";
+        "</td><td class='num'>" + f(r.vs, 0) + " / " + f(r.svel, 0) + "</td><td class='num'>" + f(r.u.P, 2) + "</td><td class='num'>" + pct(r.u.LSE) + "</td><td class='num'>" + f(r.g.P, 2) + "</td><td class='num'>" + f(r.c.P, 2) + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    h += "<p>Con el umbral " + um + ", los sitios observados que el modelo marca como probables son: USGS " + sobre.u + " de " + nobs + ", general " + sobre.g + " de " + nobs + ", costero " + sobre.c + " de " + nobs + ".</p>";
+    h += "<p>Con el umbral " + um + ", los sitios observados que el modelo marca como probables son: USGS " + sobre.u + " de " + nobs + ", general " + sobre.g + " de " + nobs + ", costero " + sobre.c + " de " + nobs + ". Como referencia, la probabilidad más alta que dio el propio USGS para todo este sismo fue 0.45, así que el modelo casi nunca pasa de 0.4 con celdas de 1 km: sirve más para comparar lugares (y por el área licuada esperada) que como un sí o no en un punto.</p>";
 
     // Área total y Vs30 en las celdas de Ecuador dentro del ShakeMap.
     var m = K.meta, n = m.nc * m.nr, area0 = Math.pow(m.d * 111.195, 2);
