@@ -144,7 +144,7 @@
       "El producto Ground Failure del USGS da " + km(USGS_HTOT) + " km² para este sismo (Zhu et al. 2017 general; alerta roja por encima de 1 000 km²).</p>";
     var LL = [500, 1000, 1500, 1700], WT = [1, 3, 10];
     h += "<p>El resultado depende mucho de la lluvia y del nivel freático, que aquí son un solo valor para todo el mapa. Área total con la versión USGS (km²):</p>";
-    h += "<div class='tabla'><table><thead><tr><th>Lluvia \\ nivel freático</th>" + WT.map(function (w) { return "<th class='num'>" + w + " m</th>"; }).join("") + "</tr></thead><tbody>";
+    h += "<div class='tabla'><table><thead><tr><th>Lluvia / nivel freático</th>" + WT.map(function (w) { return "<th class='num'>" + w + " m</th>"; }).join("") + "</tr></thead><tbody>";
     var vals = [];
     LL.forEach(function (p) {
       h += "<tr><td>" + p + " mm</td>" + WT.map(function (w) { var v = htot(p, w, S.vsmodo).u; vals.push(v); return "<td class='num'>" + km(v) + "</td>"; }).join("") + "</tr>";
