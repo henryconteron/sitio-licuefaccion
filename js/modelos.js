@@ -96,21 +96,32 @@
   }
 
   // Versión del producto Ground Failure del USGS (Allstadt et al., 2022):
-  // modelo general con PGV escalada por magnitud, umbral PGA ≥ 0.1 g
-  // (Rashidian y Baise, 2020), exclusión de pendientes > 5°, y los topes de
-  // PGV (150 cm/s) y lluvia (2500 mm) de la implementación de OpenQuake.
+  // modelo general con PGV escalada por magnitud, P = 0 si PGA < 0.1 g
+  // (Rashidian y Baise, 2020) y sin cálculo en pendientes > 5°.
+  // Topes opcionales: lluvia ≤ 1700 mm (recomendado por Rashidian y Baise, 2020)
+  // o lluvia ≤ 2500 mm y PGV ≤ 150 cm/s (implementación de OpenQuake).
   // s: { pgv, pga g, mw, vs30, precip, dw, wtd, pendiente grados (opcional) }.
+  // opciones: { topeLluvia: mm o null, topePgv: cm/s o null, pendiente: bool }.
+  var TOPES = {
+    rb20: { topeLluvia: 1700, topePgv: null },
+    oq: { topeLluvia: 2500, topePgv: 150 },
+    no: { topeLluvia: null, topePgv: null }
+  };
+  function opcionesTopes(clave, pendiente) {
+    var t = TOPES[clave] || TOPES.rb20;
+    return { topeLluvia: t.topeLluvia, topePgv: t.topePgv, pendiente: pendiente !== false };
+  }
   function factorMagnitud(mw) { return 1 / (1 + Math.exp(-2 * (mw - 6))); }
   function usgs(s, opciones) {
     var o = opciones || {};
-    var topes = o.topes !== false;
-    var pgv = topes ? Math.min(Math.max(s.pgv, 1e-5), 150) : s.pgv;
-    var precip = topes ? Math.min(s.precip, 2500) : s.precip;
+    var pgv = o.topePgv > 0 ? Math.min(s.pgv, o.topePgv) : s.pgv;
+    var precip = o.topeLluvia > 0 ? Math.min(s.precip, o.topeLluvia) : s.precip;
     var r = zhuGeneral({ pgv: pgv, vs30: s.vs30, precip: precip, dw: s.dw, wtd: s.wtd }, factorMagnitud(s.mw));
     if (!r.corte && s.pga < 0.1) { r.P = 0; r.corte = "pga"; }
     if (!r.corte && o.pendiente !== false && s.pendiente !== undefined && s.pendiente > 5) { r.P = 0; r.corte = "pendiente"; }
     r.LSE = lse(r.P, "general");
     r.factor = factorMagnitud(s.mw);
+    r.precipUsada = precip;
     return r;
   }
 
@@ -142,7 +153,7 @@
   return {
     WA07: WA07, vs30Pendiente: vs30Pendiente, gradienteDeGrados: gradienteDeGrados, gradosDeGradiente: gradosDeGradiente,
     ZHU17: ZHU17, PGV_MIN: PGV_MIN, VS30_MAX: VS30_MAX, sigmoide: sigmoide, lse: lse,
-    zhuGeneral: zhuGeneral, zhuCostero: zhuCostero, usgs: usgs, factorMagnitud: factorMagnitud,
+    zhuGeneral: zhuGeneral, zhuCostero: zhuCostero, usgs: usgs, factorMagnitud: factorMagnitud, TOPES: TOPES, opcionesTopes: opcionesTopes,
     W12: W12, mmiDePga: mmiDePga, pgvDeMmi: pgvDeMmi, pgvDePga: pgvDePga
   };
 });

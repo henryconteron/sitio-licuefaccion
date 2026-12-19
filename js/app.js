@@ -41,7 +41,7 @@
   var INICIAL = {
     nombre: "Portoviejo", lon: -80.455, lat: -1.055, modo: "manual", mw: 7.8, pga: 0.35, pgv: 40, pgvest: false,
     evento: "us20005j32", precip: 700, wtd: 3, dr: null, dc: null,
-    vsmodo: "medio", vsmed: null, modelo: "usgs", umbral: 0.4, topes: true, p5: true, capa: "vs30"
+    vsmodo: "medio", vsmed: null, modelo: "usgs", umbral: 0.4, topes: "rb20", p5: true, capa: "vs30"
   };
   var S = JSON.parse(JSON.stringify(INICIAL));
   function leerGuardado() {
@@ -57,6 +57,7 @@
     if (q.has("nombre")) S.nombre = q.get("nombre").slice(0, 40);
     if (q.has("evento")) { S.evento = q.get("evento").slice(0, 30); S.modo = "shakemap"; }
     if (S.modo !== "shakemap") S.modo = "manual";
+    if (!M.TOPES[S.topes]) S.topes = "rb20";
   }
   function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { /* nada */ } }
 
@@ -91,7 +92,7 @@
   function evaluar(st, sa) {
     var base = { pgv: sa.pgv, pga: sa.pga, mw: sa.mw, vs30: st.vs30, precip: S.precip, wtd: S.wtd, dw: st.dw, dr: st.dr, dc: st.dc, pendiente: st.pend };
     return {
-      usgs: M.usgs(base, { topes: S.topes, pendiente: S.p5 }),
+      usgs: M.usgs(base, M.opcionesTopes(S.topes, S.p5)),
       general: M.zhuGeneral(base),
       costero: M.zhuCostero(base)
     };
@@ -104,7 +105,7 @@
     $("f-evento").value = S.evento; $("a-precip").value = S.precip; $("a-wtd").value = S.wtd;
     $("o-vsmodo").value = S.vsmodo; $("o-vsmed").value = S.vsmed > 0 ? S.vsmed : "";
     $("o-modelo").value = S.modelo; $("o-umbral").value = String(S.umbral);
-    $("o-topes").checked = !!S.topes; $("o-p5").checked = !!S.p5; $("m-capa").value = S.capa;
+    $("o-topes").value = S.topes; $("o-p5").checked = !!S.p5; $("m-capa").value = S.capa;
     document.querySelectorAll("#f-modo button").forEach(function (b) { b.classList.toggle("activa", b.dataset.modo === S.modo); });
     $("b-manual").classList.toggle("oculto", S.modo !== "manual");
     $("b-shakemap").classList.toggle("oculto", S.modo !== "shakemap");
@@ -124,7 +125,7 @@
     S.vsmodo = $("o-vsmodo").value;
     var vm = num("o-vsmed"); S.vsmed = isFinite(vm) && vm > 0 ? vm : null;
     S.modelo = $("o-modelo").value; S.umbral = parseFloat($("o-umbral").value);
-    S.topes = $("o-topes").checked; S.p5 = $("o-p5").checked; S.capa = $("m-capa").value;
+    S.topes = $("o-topes").value; S.p5 = $("o-p5").checked; S.capa = $("m-capa").value;
   }
 
   // ---------------------------------------------------------------- resultados
@@ -136,9 +137,7 @@
     pendiente: "Pendiente mayor que 5°: la versión del USGS no calcula licuefacción ahí."
   };
   function etiqueta(P) {
-    if (P >= S.umbral) return "<span class='etiqueta alta'>probable</span>";
-    if (P >= S.umbral / 2) return "<span class='etiqueta media'>posible</span>";
-    return "<span class='etiqueta baja'>poco probable</span>";
+    return P >= S.umbral ? "<span class='etiqueta alta'>sobre el umbral</span>" : "";
   }
 
   function render() {
@@ -166,7 +165,7 @@
     h += "<div class='res-grande'><div><b>" + f(st.vs30, 0) + " m/s</b> <span>Vs30" + (st.medido ? " medido" : " estimado") + "</span></div>";
     if (!st.medido) h += "<div><span>Clase NEHRP " + st.wa.clase + " · rango " + st.wa.min + "–" + (isFinite(st.wa.max) ? st.wa.max : "más") + " m/s según la pendiente</span></div>";
     h += "</div>";
-    if (!st.medido) h += "<p class='nota'>Wald y Allen (2007), régimen tectónico activo. Es un indicador regional: dentro de un mismo rango de pendiente el Vs30 real puede variar mucho, y en valles estrechos o rellenos artificiales puede estar muy errado.</p>";
+    if (!st.medido) h += "<p class='nota'>" + (S.vsmodo === "interpolado" ? "Interpolado dentro del rango (Allen y Wald, 2007)" : "Punto medio del rango (Wald y Allen, 2007)") + ", régimen tectónico activo. Es un indicador regional: dentro de un mismo rango de pendiente el Vs30 real puede variar mucho, y en valles estrechos o rellenos artificiales puede estar muy errado.</p>";
 
     if (!sa) {
       h += "<p class='aviso'>Carga un ShakeMap para calcular la licuefacción en este sitio.</p>";
@@ -187,8 +186,7 @@
       var cortes = {};
       ["usgs", "general", "costero"].forEach(function (k) { if (r[k].corte) cortes[r[k].corte] = 1; });
       Object.keys(cortes).forEach(function (k) { h += "<p class='nota'>" + CORTES[k] + "</p>"; });
-      h += "<p class='nota'>La probabilidad es la que da la regresión logística; el área licuada (LSE) es el porcentaje de la celda que se espera con evidencias de licuefacción en superficie (ecuación 2 de Zhu et al., 2017). Con el umbral " + S.umbral + ", " +
-        "\"probable\" significa P ≥ " + S.umbral + " y \"posible\" P ≥ " + (S.umbral / 2) + ". El modelo costero es para sismos cuya licuefacción quedó, en promedio, a menos de 20 km de la costa.</p>";
+      h += "<p class='nota'>La probabilidad es la que da la regresión logística; el área licuada (LSE) es el porcentaje de la celda que se espera con evidencias de licuefacción en superficie (ecuación 2 de Zhu et al., 2017). Zhu et al. (2017) proponen 0.3 como umbral conservador y 0.4 como equilibrado para decir que se espera licuefacción; la etiqueta marca P ≥ " + S.umbral + ". Con celdas de 1 km el modelo rara vez pasa de 0.4 (en Pedernales 2016 el máximo del USGS fue 0.45), así que conviene mirar también el área licuada. El modelo costero es para sismos cuya licuefacción quedó, en promedio, a menos de 20 km de la costa.</p>";
       h += sensibilidad(st, sa);
     }
     h += "<p><a class='boton suave mini' href='" + esc(enlaceEscenario(st)) + "' target='_blank' rel='noopener'>Abrir este sitio en el escenario sísmico</a></p>";
@@ -211,7 +209,7 @@
       return P;
     }
     var filas = [];
-    if (!st.medido) filas.push(["Vs30 en los extremos de su rango", con({ st: { vs30: Math.max(st.wa.min, 150) } }), con({ st: { vs30: isFinite(st.wa.max) ? st.wa.max : 900 } })]);
+    if (!st.medido) filas.push(["Vs30 en los extremos de su rango", con({ st: { vs30: Math.max(st.wa.min, 150) } }), con({ st: { vs30: isFinite(st.wa.max) ? st.wa.max : 760 } })]);
     filas.push(["PGV × 0.5 y × 2", con({ sa: { pgv: sa.pgv / 2 } }), con({ sa: { pgv: sa.pgv * 2 } })]);
     filas.push(["Lluvia ± 500 mm", con({ S: { precip: Math.max(0, S.precip - 500) } }), con({ S: { precip: S.precip + 500 } })]);
     filas.push(["Nivel freático 1 m y 10 m", con({ S: { wtd: 1 } }), con({ S: { wtd: 10 } })]);
@@ -296,7 +294,7 @@
         var vs = M.vs30Pendiente(g, "activo", S.vsmodo).vs30;
         var drr = K.drio[i] / 10, dcc = K.dcosta[i] / 10, pd = M.gradosDeGradiente(g);
         var base = { pgv: sa.pgv, pga: sa.pga, mw: sa.mw, vs30: vs, precip: S.precip, wtd: S.wtd, dw: Math.min(drr, dcc), dr: drr, dc: dcc, pendiente: pd };
-        var res = S.modelo === "usgs" ? M.usgs(base, { topes: S.topes, pendiente: S.p5 }) : S.modelo === "general" ? M.zhuGeneral(base) : M.zhuCostero(base);
+        var res = S.modelo === "usgs" ? M.usgs(base, M.opcionesTopes(S.topes, S.p5)) : S.modelo === "general" ? M.zhuGeneral(base) : M.zhuCostero(base);
         if (sa.pga >= 0.1) { htot += res.LSE / 100 * area0 * Math.cos(lat * Math.PI / 180); nCeldas++; }
         if (capa === "P") { if (res.P < 0.05) continue; col = PAL.seq[bin(res.P, CORTES_P)]; }
         else { if (res.LSE < 0.5) continue; col = PAL.seq[bin(res.LSE, CORTES_L)]; }
@@ -310,7 +308,7 @@
     capaRaster = L.imageOverlay(lienzo.toDataURL(), limites, { className: "capa-raster", interactive: false }).addTo(mapa);
     leyendaDe(capa);
     var txt = {
-      vs30: "Vs30 de Wald y Allen (2007) por rangos de pendiente (punto medio de cada rango). Fuera de Ecuador se ve atenuado.",
+      vs30: "Vs30 por rangos de pendiente de Wald y Allen (2007). Fuera de Ecuador se ve atenuado.",
       pend: "Pendiente del terreno en una malla de 30″, la misma con la que se estima el Vs30.",
       drio: "Distancia al río más cercano: red de drenaje calculada desde el relieve con el umbral de HydroSHEDS (100 celdas de 15″, unos 21 km² de cuenca)."
     }[capa];
@@ -434,7 +432,7 @@
     var filas = [["sitio", "lon", "lat", "elev_m", "pendiente_grados", "vs30_ms", "vs30_origen", "clase_nehrp", "dist_rio_km", "dist_costa_km", "lluvia_mm", "nivel_freatico_m", "mw", "pga_g", "pgv_cms", "modelo", "probabilidad", "area_licuada_pct", "corte"]];
     var r = sa && !sa.fuera ? evaluar(st, sa) : null;
     ["usgs", "general", "costero"].forEach(function (k) {
-      filas.push([S.nombre, S.lon, S.lat, st.celda.elev, st.pend.toFixed(3), Math.round(st.vs30), st.medido ? "medido" : "Wald y Allen 2007 " + S.vsmodo, st.medido ? "" : st.wa.clase,
+      filas.push([S.nombre, S.lon, S.lat, st.celda.elev, st.pend.toFixed(3), Math.round(st.vs30), st.medido ? "medido" : (S.vsmodo === "interpolado" ? "pendiente, interpolado (Allen y Wald 2007)" : "pendiente, punto medio (Wald y Allen 2007)"), st.medido ? "" : st.wa.clase,
         st.dr.toFixed(2), st.dc.toFixed(2), S.precip, S.wtd, sa && !sa.fuera ? sa.mw : "", sa && !sa.fuera ? sa.pga.toFixed(4) : "", sa && !sa.fuera ? sa.pgv.toFixed(2) : "",
         NOMBRES[k], r ? r[k].P.toFixed(4) : "", r ? r[k].LSE.toFixed(3) : "", r ? r[k].corte : ""]);
     });
