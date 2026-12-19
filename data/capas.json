@@ -1,0 +1,4 @@
+{"lon0": -81.2, "lat1": 1.6, "d": 0.008333333333333333, "nc": 744, "nr": 816,
+ "pend": {"log10min": -5, "log10max": 0, "pasos": 253},
+ "capas": ["region u8 (0 mar, 1 Ecuador, 2 otro país)", "pendiente u8: g = 10^(-5 + k*5/253), 254 = g>=1, 255 = mar", "distancia a río u8 (0.1 km, 254 = 25.4 km o más)", "distancia a la costa u16 (0.1 km)", "elevación i16 (m)"],
+ "fuentes": "Teselas Terrarium z9 (AWS Terrain Tiles: SRTM, GMTED2010 y otros), Natural Earth 10m (tierra y países). Ver scripts/precalc.py."}

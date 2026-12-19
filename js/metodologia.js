@@ -1,0 +1,104 @@
+/* Pestaña de metodología: texto con ecuaciones (KaTeX) y referencias. */
+(function (root) {
+  "use strict";
+
+  function ec(tex) { return "<div class='ecuacion' data-tex='" + tex.replace(/'/g, "&#39;") + "'></div>"; }
+  function i(tex) { return "<span data-texi='" + tex.replace(/'/g, "&#39;") + "'></span>"; }
+  function doi(d) { return "<a href='https://doi.org/" + d + "'>doi:" + d + "</a>"; }
+
+  var HTML = [
+    "<h2>Metodología</h2>",
+    "<p>La herramienta hace dos estimaciones <b>regionales</b> a partir de datos globales: el " + i("V_{S30}") + " de un sitio a partir de la pendiente del terreno, y la probabilidad de licuefacción con un modelo geoespacial que combina la sacudida con indicadores del suelo y del agua. Las dos sirven para comparar lugares y priorizar dónde hacer estudios, no para diseñar: no reemplazan ensayos de campo.</p>",
+
+    "<h3>1. Vs30 desde la pendiente (Wald y Allen, 2007)</h3>",
+    "<p>" + i("V_{S30}") + " es la velocidad media de las ondas de corte en los 30 m superiores:</p>",
+    ec("V_{S30} = \\frac{30\\ \\mathrm{m}}{\\sum_k h_k / V_{S,k}}"),
+    "<p>Wald y Allen (2007) mostraron que la pendiente topográfica, calculada con el modelo SRTM de 30″ (≈ 1 km), separa bien los suelos blandos de las cuencas y valles (pendiente baja) de la roca de las montañas (pendiente alta), porque los sedimentos finos se depositan en terrenos planos. Ajustaron rangos de pendiente para cada rango de " + i("V_{S30}") + " de las clases NEHRP, distintos para regiones tectónicamente activas y para continentes estables. Ecuador es una región activa:</p>",
+    "<div class='tabla'><table><thead><tr><th>Clase NEHRP</th><th class='num'>Vs30 (m/s)</th><th class='num'>Pendiente (m/m), activa</th><th class='num'>Valor usado</th></tr></thead><tbody>",
+    "<tr><td>E</td><td class='num'>&lt; 180</td><td class='num'>&lt; 1.0×10⁻⁴</td><td class='num'>90</td></tr>",
+    "<tr><td>D</td><td class='num'>180–240</td><td class='num'>1.0×10⁻⁴ – 2.2×10⁻³</td><td class='num'>210</td></tr>",
+    "<tr><td>D</td><td class='num'>240–300</td><td class='num'>2.2×10⁻³ – 6.3×10⁻³</td><td class='num'>270</td></tr>",
+    "<tr><td>D</td><td class='num'>300–360</td><td class='num'>6.3×10⁻³ – 0.018</td><td class='num'>330</td></tr>",
+    "<tr><td>C</td><td class='num'>360–490</td><td class='num'>0.018 – 0.050</td><td class='num'>425</td></tr>",
+    "<tr><td>C</td><td class='num'>490–620</td><td class='num'>0.050 – 0.10</td><td class='num'>555</td></tr>",
+    "<tr><td>C</td><td class='num'>620–760</td><td class='num'>0.10 – 0.138</td><td class='num'>690</td></tr>",
+    "<tr><td>B</td><td class='num'>&gt; 760</td><td class='num'>&gt; 0.138</td><td class='num'>760</td></tr>",
+    "</tbody></table></div>",
+    "<p>La tabla se cotejó con la tabla 2 de Allen y Wald (2007, USGS OFR 2007-1357), de los mismos autores. Por defecto se usa el punto medio de cada rango, igual que OpenQuake (por eso la clase E queda en 90 m/s y la B en 760 m/s). La opción <i>interpolado</i> interpola " + i("\\ln V_{S30}") + " linealmente contra " + i("\\ln") + " de la pendiente dentro de cada rango; es una lectura continua de la misma tabla, no otro modelo.</p>",
+    "<p><b>Pendiente.</b> La relación depende de la resolución del relieve, así que se calcula a la misma escala del artículo: el relieve (teselas Terrarium de AWS, que en Sudamérica vienen de SRTM y GMTED2010) se remuestrea primero a 15″ y luego se promedia a 30″. La pendiente es la magnitud del gradiente con diferencias centradas, con el paso este–oeste corregido por la latitud:</p>",
+    ec("s = \\sqrt{\\left(\\frac{\\partial z}{\\partial x}\\right)^2 + \\left(\\frac{\\partial z}{\\partial y}\\right)^2}, \\qquad \\Delta y = 926.6\\ \\mathrm{m}, \\quad \\Delta x = \\Delta y\\cos\\varphi"),
+    "<p><b>Límites.</b> Es un indicador estadístico con mucha dispersión: dentro de un mismo rango de pendiente el " + i("V_{S30}") + " real puede ser la mitad o el doble. Falla en mesetas de roca (pendiente baja con roca), en rellenos artificiales y en valles más estrechos que la celda de 1 km. Para el sismo de 2016, Beauval et al. (2017) encontraron diferencias de hasta 200 m/s entre el " + i("V_{S30}") + " de la pendiente y el inferido en estaciones del antearco, y de hasta 600 m/s en la Cordillera. Si tienes un " + i("V_{S30}") + " medido (MASW, refracción, sísmica de pozo), ponlo en las opciones y la herramienta lo usa en lugar del estimado.</p>",
+
+    "<h3>2. Probabilidad de licuefacción (Zhu et al., 2017)</h3>",
+    "<p>Zhu, Baise y Thompson (2017) ajustaron una regresión logística con 27 inventarios de licuefacción de sismos de Estados Unidos, Japón, Nueva Zelanda, China, Taiwán e India; ninguno de Sudamérica), usando solo variables disponibles en todo el mundo. La probabilidad es</p>",
+    ec("P = \\frac{1}{1 + e^{-X}}"),
+    "<p>con dos versiones. El <b>modelo 2 (general)</b>, el que recomiendan para uso global y el que usa el USGS:</p>",
+    ec("X = 8.801 + 0.334\\ln\\mathrm{PGV} - 1.918\\ln V_{S30} + 5.408\\times10^{-4}\\,\\mathrm{lluvia} - 0.2054\\,d_w - 0.0333\\,\\mathrm{wtd}"),
+    "<p>El <b>modelo 1 (costero)</b>, para sismos cuya licuefacción quedó en promedio a menos de 20 km de la costa:</p>",
+    ec("X = 12.435 + 0.301\\ln\\mathrm{PGV} - 2.615\\ln V_{S30} + 5.556\\times10^{-4}\\,\\mathrm{lluvia} - 0.0287\\sqrt{d_c} + 0.0666\\,d_r - 0.0369\\sqrt{d_c}\\,d_r"),
+    "<p>donde PGV es la velocidad máxima del suelo (cm/s), " + i("V_{S30}") + " en m/s, la lluvia media anual en mm, " + i("d_r") + " la distancia al río más cercano, " + i("d_c") + " la distancia a la costa y " + i("d_w = \\min(d_r, d_c)") + " la distancia al agua, todas en km, y wtd la profundidad del nivel freático en m. Los coeficientes son los de la tabla 3 del artículo. Los autores asignan " + i("P = 0") + " si " + i("\\mathrm{PGV} < 3") + " cm/s o si " + i("V_{S30} > 620") + " m/s.</p>",
+    "<p><b>Extensión areal.</b> La probabilidad se convierte en el porcentaje de la celda que se espera con evidencias de licuefacción en superficie (ecuación 2 del artículo):</p>",
+    ec("\\mathrm{LSE}(P) = \\frac{a}{\\left(1 + b\\,e^{-cP}\\right)^2}"),
+    "<p>con " + i("a = 42.08,\\ b = 62.59,\\ c = 11.43") + " para el modelo 1 y " + i("a = 49.15,\\ b = 42.40,\\ c = 9.165") + " para el modelo 2. Por eso un valor de " + i("P") + " de 0.3 o 0.4, que parece bajo, ya es alto: los autores proponen 0.3 como umbral conservador y 0.4 como equilibrado para decir que se espera licuefacción.</p>",
+
+    "<h3>3. Versión del USGS (Ground Failure)</h3>",
+    "<p>El producto Ground Failure del USGS (Allstadt et al., 2022) usa el modelo 2 con estos cambios, que la herramienta aplica en la fila «USGS»:</p>",
+    "<ul>",
+    "<li>Factor de magnitud sobre la PGV, para no sobrestimar en sismos moderados: " + i("\\mathrm{PGV}' = \\mathrm{PGV}\\big/\\left(1 + e^{-2(M_w-6)}\\right)") + ".</li>",
+    "<li>" + i("P = 0") + " si la PGA es menor que 0.1 g (Rashidian y Baise, 2020).</li>",
+    "<li>No se calcula licuefacción donde la pendiente pasa de 5°.</li>",
+    "<li>Topes de PGV (150 cm/s) y de lluvia (2500 mm) para no extrapolar fuera de los datos de ajuste. Están en la implementación de OpenQuake de Allstadt et al. (2022), pero no los pude confirmar en el texto del artículo; se pueden quitar en las opciones. En la Amazonía, con más de 3000 mm al año, el tope importa.</li>",
+    "</ul>",
+    "<p>El área total equivalente licuada de un sismo es la suma " + i("H = \\sum_i \\mathrm{LSE}_i A_i") + " sobre las celdas con PGA ≥ 0.1 g. El USGS da alerta amarilla por encima de 10 km², naranja por encima de 100 y roja por encima de 1 000.</p>",
+
+    "<h3>4. Entradas</h3>",
+    "<div class='tabla'><table><thead><tr><th>Variable</th><th>En el artículo</th><th>Aquí</th></tr></thead><tbody>",
+    "<tr><td>PGV, PGA</td><td>ShakeMap del USGS</td><td>Escribes los valores (por ejemplo, la mediana de tu escenario sísmico) o cargas un ShakeMap del USGS</td></tr>",
+    "<tr><td>" + i("V_{S30}") + "</td><td>Pendiente de GMTED2010 con Wald y Allen (2007)</td><td>Pendiente a 30″ de las teselas Terrarium con Wald y Allen (2007), o tu valor medido</td></tr>",
+    "<tr><td>Lluvia media anual</td><td>WorldClim</td><td>Un valor que escribes; no hay capa de lluvia en la página</td></tr>",
+    "<tr><td>Nivel freático</td><td>Modelo global de Fan et al. (2013)</td><td>Un valor que escribes</td></tr>",
+    "<tr><td>Distancia a ríos</td><td>Red de HydroSHEDS</td><td>Red de drenaje calculada desde el mismo relieve con el umbral de HydroSHEDS (ver abajo)</td></tr>",
+    "<tr><td>Distancia a la costa</td><td>NASA Ocean Color</td><td>Línea de costa de Natural Earth 1:10 millones</td></tr>",
+    "</tbody></table></div>",
+    "<p><b>Red de ríos.</b> HydroSHEDS define sus ríos de 15″ como las celdas con más de 100 celdas aguas arriba (Lehner et al., 2008). Aquí se repite ese criterio: el relieve de 15″ se rellena con el algoritmo Priority-Flood con " + i("\\varepsilon") + " (Barnes et al., 2014) para que no haya depresiones cerradas, se asigna a cada celda la dirección de mayor descenso de sus 8 vecinas (D8), se acumula el número de celdas aguas arriba y se toman como río las que tienen 100 o más (unos 21 km² de cuenca). La distancia a esa red se calcula con una transformada de distancia euclidiana. En llanuras muy planas (por ejemplo en la Amazonía baja), D8 traza cauces paralelos artificiales y la distancia a río puede salir más corta de lo real.</p>",
+    "<p><b>Lluvia y nivel freático.</b> En la página son un solo valor para todo el mapa porque las capas globales pesan cientos de MB. Su efecto es moderado: 1000 mm más de lluvia suben " + i("X") + " en 0.54 y 10 m más de nivel freático lo bajan en 0.33. La sección «¿Cuánto cambia…?» de los resultados muestra el efecto en tu sitio.</p>",
+    "<p><b>PGV desde la PGA.</b> El escenario sísmico solo da PGV para fallas corticales. Si no tienes PGV, la casilla correspondiente la estima pasando por la intensidad con Worden et al. (2012): la PGA da una IMM y se busca la PGV que da esa misma IMM. Es una aproximación gruesa (cada conversión tiene una desviación de unas 0.6–0.7 unidades de IMM).</p>",
+
+    "<h3>5. Límites</h3>",
+    "<ul>",
+    "<li>Es una evaluación regional de primer nivel con celdas de 1 km. No ve un relleno, un estrato de arena o un nivel freático local: eso solo lo dan los ensayos (SPT, CPT, " + i("V_S") + " medido) y los métodos de sitio como el de Boulanger e Idriss.</li>",
+    "<li>El modelo no se ajustó con sismos de Ecuador ni de subducción sudamericana; la pestaña de validación lo compara con lo observado en 2016.</li>",
+    "<li>Los resultados dependen del ShakeMap o del escenario que uses: la sacudida tiene su propia incertidumbre (un factor de 2 en la PGV es normal).</li>",
+    "<li>Las capas cubren Ecuador continental (81.2° a 75.0° O, 5.2° S a 1.6° N); Galápagos no está incluido.</li>",
+    "</ul>",
+
+    "<h3>Referencias</h3>",
+    "<ol class='referencias'>",
+    "<li>Allen, T. I. y Wald, D. J. (2007). Topographic slope as a proxy for seismic site-conditions (V<sub>S30</sub>) and amplification around the globe. U.S. Geological Survey Open-File Report 2007-1357. " + doi("10.3133/ofr20071357") + "</li>",
+    "<li>Allstadt, K. E., Thompson, E. M., Jibson, R. W., Wald, D. J., Hearne, M., Hunter, E. J., Fee, J., Schovanec, H., Slosky, D. y Haynie, K. L. (2022). The US Geological Survey ground failure product: Near-real-time estimates of earthquake-triggered landslides and liquefaction. Earthquake Spectra, 38(1), 5–36. " + doi("10.1177/87552930211032685") + "</li>",
+    "<li>Barnes, R., Lehman, C. y Mulla, D. (2014). Priority-flood: An optimal depression-filling and watershed-labeling algorithm for digital elevation models. Computers &amp; Geosciences, 62, 117–127. " + doi("10.1016/j.cageo.2013.04.024") + "</li>",
+    "<li>Beauval, C., Mariniere, J., Laurendeau, A., Singaucho, J.-C., Viracucha, C., Vallée, M., Maufroy, E., Mercerat, D., Yepes, H., Ruiz, M. y Alvarado, A. (2017). Comparison of observed ground-motion attenuation for the 16 April 2016 Mw 7.8 Ecuador megathrust earthquake and its two largest aftershocks with existing ground-motion prediction equations. Seismological Research Letters, 88(2A), 287–299. " + doi("10.1785/0220160150") + "</li>",
+    "<li>EEFIT (2018). The Muisne, Ecuador earthquake of 16 April 2016. A field report by EEFIT. Institution of Structural Engineers, Londres.</li>",
+    "<li>Fan, Y., Li, H. y Miguez-Macho, G. (2013). Global patterns of groundwater table depth. Science, 339(6122), 940–943. " + doi("10.1126/science.1229881") + "</li>",
+    "<li>Lehner, B., Verdin, K. y Jarvis, A. (2008). New global hydrography derived from spaceborne elevation data. Eos, 89(10), 93–94. " + doi("10.1029/2008EO100001") + "</li>",
+    "<li>Rashidian, V. y Baise, L. G. (2020). Regional efficacy of a global geospatial liquefaction model. Engineering Geology, 272, 105644. " + doi("10.1016/j.enggeo.2020.105644") + "</li>",
+    "<li>Wald, D. J. y Allen, T. I. (2007). Topographic slope as a proxy for seismic site conditions and amplification. Bulletin of the Seismological Society of America, 97(5), 1379–1395. " + doi("10.1785/0120060267") + "</li>",
+    "<li>Worden, C. B., Gerstenberger, M. C., Rhoades, D. A. y Wald, D. J. (2012). Probabilistic relationships between ground-motion parameters and Modified Mercalli intensity in California. Bulletin of the Seismological Society of America, 102(1), 204–221. " + doi("10.1785/0120110156") + "</li>",
+    "<li>Zhu, J., Baise, L. G. y Thompson, E. M. (2017). An updated geospatial liquefaction model for global application. Bulletin of the Seismological Society of America, 107(3), 1365–1385. " + doi("10.1785/0120160198") + "</li>",
+    "</ol>",
+    "<p class='nota'>Datos: AWS Terrain Tiles (Tilezen; SRTM de NASA y GMTED2010 del USGS), Natural Earth (dominio público), ShakeMap y Ground Failure del USGS (dominio público). El código de los modelos se comparó con OpenQuake Engine (GEM, AGPL), sin copiar código.</p>"
+  ].join("\n");
+
+  function render(cont) {
+    cont.innerHTML = HTML;
+    if (!root.katex) return;
+    cont.querySelectorAll("[data-tex]").forEach(function (e) {
+      root.katex.render(e.getAttribute("data-tex"), e, { displayMode: true, throwOnError: false });
+    });
+    cont.querySelectorAll("[data-texi]").forEach(function (e) {
+      root.katex.render(e.getAttribute("data-texi"), e, { displayMode: false, throwOnError: false });
+    });
+  }
+
+  root.METODO = { render: render, HTML: HTML };
+})(typeof window !== "undefined" ? window : this);
