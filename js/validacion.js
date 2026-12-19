@@ -74,7 +74,7 @@
 
   function introPedernales() {
     return "<p>Prueba con un caso real: el sismo de Pedernales (Mw 7.8) del 16 de abril de 2016. Se carga el ShakeMap del USGS y se comparan tres cosas: la probabilidad en los sitios donde se observó licuefacción (EEFIT, 2018), el área total licuada que estima el producto Ground Failure del USGS con el mismo modelo (" + USGS_HTOT.toLocaleString("es") + " km²), y el Vs30 de las capas contra el que usó el USGS en el ShakeMap.</p>" +
-      "<p class='nota'>Usa la lluvia y el nivel freático que tengas puestos en Sitio y mapa (en la costa de Manabí la lluvia anual es baja comparada con el resto del país). Descarga varios MB.</p>";
+      "<p class='nota'>Los sitios y el primer cálculo del área usan la lluvia y el nivel freático que tengas puestos en Sitio y mapa; la tabla del área muestra otras combinaciones. Descarga varios MB.</p>";
   }
 
   function contexto(c) { ctx = c; }
@@ -112,7 +112,7 @@
         "</td><td class='num'>" + f(r.vs, 0) + " / " + f(r.svel, 0) + "</td><td class='num'>" + f(r.u.P, 2) + "</td><td class='num'>" + pct(r.u.LSE) + "</td><td class='num'>" + f(r.g.P, 2) + "</td><td class='num'>" + f(r.c.P, 2) + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    h += "<p>Con el umbral " + um + ", los sitios observados que el modelo marca como probables son: USGS " + sobre.u + " de " + nobs + ", general " + sobre.g + " de " + nobs + ", costero " + sobre.c + " de " + nobs + ". Como referencia, la probabilidad más alta que dio el propio USGS para todo este sismo fue 0.45, así que el modelo casi nunca pasa de 0.4 con celdas de 1 km: sirve más para comparar lugares (y por el área licuada esperada) que como un sí o no en un punto.</p>";
+    h += "<p>Con el umbral " + um + ", los sitios observados que pasan el umbral son: USGS " + sobre.u + " de " + nobs + ", general " + sobre.g + " de " + nobs + ", costero " + sobre.c + " de " + nobs + ". Como referencia, la probabilidad más alta que dio el propio USGS para todo este sismo fue 0.45, así que el modelo casi nunca pasa de 0.4 con celdas de 1 km: sirve más para comparar lugares (y por el área licuada esperada) que como un sí o no en un punto.</p>";
 
     // Área total y Vs30 en las celdas de Ecuador dentro del ShakeMap.
     var m = K.meta, n = m.nc * m.nr, area0 = Math.pow(m.d * 111.195, 2), C = [];

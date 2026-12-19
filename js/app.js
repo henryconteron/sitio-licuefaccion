@@ -342,7 +342,7 @@
   function redibujar() { clearTimeout(tCapa); tCapa = setTimeout(dibujarCapa, 120); }
 
   // ---------------------------------------------------------------- ShakeMap
-  function cargarShakemap(id) {
+  function cargarShakemap(id, sinCambiarCapa) {
     var est = $("f-sm-estado");
     est.textContent = "Buscando el ShakeMap de " + id + " en el USGS…";
     return SH.urlDeEvento(id).then(function (info) {
@@ -352,7 +352,7 @@
         return r.text();
       });
     }).then(function (xml) {
-      return usarShakemap(SH.leer(xml), id);
+      return usarShakemap(SH.leer(xml), id, sinCambiarCapa);
     }).catch(function (e) {
       var pag = "https://earthquake.usgs.gov/earthquakes/eventpage/" + encodeURIComponent(id) + "/shakemap/intensity";
       est.innerHTML = "No se pudo leer el ShakeMap: " + esc(e.message || String(e)) +
@@ -360,7 +360,7 @@
       throw e;
     });
   }
-  function usarShakemap(g, id) {
+  function usarShakemap(g, id, sinCambiarCapa) {
     SM = g;
     var ev = g.evento || {};
     $("f-sm-estado").textContent = "Cargado: " + (ev.lugar || id) + " · Mw " + f(ev.mw, 1) + (g.version ? " · versión " + g.version : "") +
@@ -369,7 +369,7 @@
       if (marcoSM) mapa.removeLayer(marcoSM);
       marcoSM = L.rectangle([[g.latMin, g.lonMin], [g.latMax, g.lonMax]], { color: "#9a4a17", weight: 1, fill: false, dashArray: "4 4" }).addTo(mapa);
     } catch (e) { marcoSM = null; /* el marco es solo una ayuda visual */ }
-    if (S.capa !== "P" && S.capa !== "LSE") { S.capa = "LSE"; $("m-capa").value = "LSE"; }
+    if (!sinCambiarCapa && S.modo === "shakemap" && S.capa !== "P" && S.capa !== "LSE") { S.capa = "LSE"; $("m-capa").value = "LSE"; guardar(); }
     render(); dibujarCapa();
     return g;
   }
@@ -456,11 +456,15 @@
   render();
   CP.cargar("data/").then(function (k) {
     K = k; render(); dibujarCapa();
-    if (window.VALID) window.VALID.contexto({ capas: K, M: M, SH: SH, cargarShakemap: function (id) { return cargarShakemap(id); }, sm: function () { return SM; }, S: function () { return S; }, umbral: function () { return S.umbral; } });
+    if (window.VALID) window.VALID.contexto({ capas: K, M: M, SH: SH, cargarShakemap: function (id) { return cargarShakemap(id, true); }, sm: function () { return SM; }, S: function () { return S; }, umbral: function () { return S.umbral; } });
     if (S.modo === "shakemap" && S.evento && new URLSearchParams(location.search).has("evento")) cargarShakemap(S.evento).catch(function () {});
   }).catch(function (e) {
     $("r-res").innerHTML = "<p class='aviso'>No se pudieron cargar las capas: " + esc(e.message || String(e)) + "</p>";
   });
-  var h = location.hash.slice(1);
-  if (h && $(h) && $(h).classList.contains("panel")) abrir(h);
+  function desdeHash() {
+    var h = location.hash.slice(1);
+    if (h && $(h) && $(h).classList.contains("panel")) abrir(h);
+  }
+  window.addEventListener("hashchange", desdeHash);
+  desdeHash();
 })();
