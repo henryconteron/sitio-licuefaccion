@@ -61,8 +61,8 @@
 
   // Carga en el navegador (fetch + DecompressionStream).
   function cargar(base) {
-    return fetch(base + "capas.json").then(function (r) { return r.json(); }).then(function (meta) {
-      return fetch(base + "capas.bin.gz").then(function (r) {
+    return fetch(base + "capas.json?v=20261219b").then(function (r) { return r.json(); }).then(function (meta) {
+      return fetch(base + "capas.bin.gz?v=20261219b").then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         if (typeof DecompressionStream === "undefined") throw new Error("Este navegador no puede descomprimir las capas (falta DecompressionStream). Prueba con una versión reciente de Chrome, Firefox o Safari.");
         return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
