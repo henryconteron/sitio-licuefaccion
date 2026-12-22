@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Si usas esta herramienta, cítala con estos datos."
+type: software
+title: "Suelo y licuefacción"
+authors:
+  - family-names: Conteron
+    given-names: Henry
+url: "https://henryconteron.github.io/sitio-licuefaccion/"
+repository-code: "https://github.com/henryconteron/sitio-licuefaccion"
+license: MIT
+abstract: "Suelo y licuefacción en Ecuador: Vs30 estimado desde la pendiente (Wald y Allen, 2007) y probabilidad de licuefacción con el modelo geoespacial de Zhu et al. (2017) y una adaptación local de Ground Failure, para un sitio o un mapa, con la sacudida de un escenario o de un ShakeMap."
+keywords:
+  - "licuefacción"
+  - "Vs30"
+  - "ShakeMap"
+  - "Ecuador"

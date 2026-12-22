@@ -114,3 +114,7 @@ tests/pruebas.js      pruebas
 - ShakeMap del USGS se descarga para el evento elegido o se lee del archivo local.
 - Insumos de [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) según [atribuciones de Tilezen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) y [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
 - Leaflet 1.9.4 (BSD-2) va incluido en `vendor/leaflet`. El navegador solicita teselas según la zona visible a [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) o [Esri](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer). La opción sin fondo evita nuevas peticiones de base una vez seleccionada. OpenStreetMap se carga inicialmente. La consulta de eventos transmite el código al USGS y el enlace de escenario incluye nombre, coordenadas y Vs30. La ubicación del GPS solo se solicita con el botón correspondiente. Desactivar el guardado borra la configuración local y mantiene la preferencia. El reinicio no borra el historial del navegador.
+
+## Citar y cambios
+
+Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las pestañas (necesita Node 22, sin instalar nada más).
