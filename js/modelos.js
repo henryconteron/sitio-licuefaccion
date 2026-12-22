@@ -33,6 +33,7 @@
   // modo "interpolado": interpolación lineal de log(Vs30) contra log(pendiente)
   // dentro del rango; E = 180 y B = 760 en los extremos.
   function vs30Pendiente(g, region, modo) {
+    if (!Number.isFinite(g) || g < 0) throw new Error("Pendiente ausente o inválida.");
     var T = WA07[region || "activo"];
     var i = 0;
     while (i < T.cortes.length && !(g < T.cortes[i])) i++;
@@ -99,12 +100,13 @@
   // modelo general con PGV escalada por magnitud, P = 0 si PGA < 0.1 g
   // (Rashidian y Baise, 2020) y sin cálculo en pendientes > 5°.
   // Topes opcionales: lluvia ≤ 1700 mm (recomendado por Rashidian y Baise, 2020)
-  // o lluvia ≤ 2500 mm y PGV ≤ 150 cm/s (implementación de OpenQuake).
+  // o PGV ≤ 150 cm/s con 1700 mm efectivos en GEM 3.24.0 o 2500 mm en la opción histórica.
   // s: { pgv, pga g, mw, vs30, precip, dw, wtd, pendiente grados (opcional) }.
   // opciones: { topeLluvia: mm o null, topePgv: cm/s o null, pendiente: bool }.
   var TOPES = {
     rb20: { topeLluvia: 1700, topePgv: null },
-    oq: { topeLluvia: 2500, topePgv: 150 },
+    oq: { topeLluvia: 1700, topePgv: 150 },
+    local2500: { topeLluvia: 2500, topePgv: 150 },
     no: { topeLluvia: null, topePgv: null }
   };
   function opcionesTopes(clave, pendiente) {
@@ -116,13 +118,22 @@
     var o = opciones || {};
     var pgv = o.topePgv > 0 ? Math.min(s.pgv, o.topePgv) : s.pgv;
     var precip = o.topeLluvia > 0 ? Math.min(s.precip, o.topeLluvia) : s.precip;
+    if (o.pendiente !== false && s.pendiente > 5) {
+      return { X: null, P: null, LSE: null, corte: "pendiente", factor: factorMagnitud(s.mw), precipUsada: precip, pgvUsada: pgv };
+    }
     var r = zhuGeneral({ pgv: pgv, vs30: s.vs30, precip: precip, dw: s.dw, wtd: s.wtd }, factorMagnitud(s.mw));
     if (!r.corte && s.pga < 0.1) { r.P = 0; r.corte = "pga"; }
-    if (!r.corte && o.pendiente !== false && s.pendiente !== undefined && s.pendiente > 5) { r.P = 0; r.corte = "pendiente"; }
     r.LSE = lse(r.P, "general");
     r.factor = factorMagnitud(s.mw);
     r.precipUsada = precip;
+    r.pgvUsada = pgv;
     return r;
+  }
+
+  // Área equivalente en km² para una celda. LSE se expresa en porcentaje.
+  function aporteArea(resultado, pga, km2) {
+    if (pga < 0.1 || resultado.LSE === null) return 0;
+    return resultado.LSE / 100 * km2;
   }
 
   // ------------------------------------------------------------ Worden et al. (2012)
@@ -151,7 +162,7 @@
   function pgvDePga(pga) { return pgvDeMmi(mmiDePga(pga)); }
 
   return {
-    WA07: WA07, vs30Pendiente: vs30Pendiente, gradienteDeGrados: gradienteDeGrados, gradosDeGradiente: gradosDeGradiente,
+    aporteArea: aporteArea, WA07: WA07, vs30Pendiente: vs30Pendiente, gradienteDeGrados: gradienteDeGrados, gradosDeGradiente: gradosDeGradiente,
     ZHU17: ZHU17, PGV_MIN: PGV_MIN, VS30_MAX: VS30_MAX, sigmoide: sigmoide, lse: lse,
     zhuGeneral: zhuGeneral, zhuCostero: zhuCostero, usgs: usgs, factorMagnitud: factorMagnitud, TOPES: TOPES, opcionesTopes: opcionesTopes,
     W12: W12, mmiDePga: mmiDePga, pgvDeMmi: pgvDeMmi, pgvDePga: pgvDePga

@@ -12,12 +12,20 @@
 
   function crear(meta, ab) {
     var n = meta.nc * meta.nr, o = 0;
+    if (!Number.isSafeInteger(n) || n <= 0 || ab.byteLength !== n * 7) throw new Error("Tamaño de capas inválido.");
     var region = new Uint8Array(ab, o, n); o += n;
     var pend = new Uint8Array(ab, o, n); o += n;
     var drio = new Uint8Array(ab, o, n); o += n;
     var dcosta = new Uint16Array(ab.slice(o, o + 2 * n)); o += 2 * n;
     var elev = new Int16Array(ab.slice(o, o + 2 * n));
     var q = meta.pend;
+    for (var j = 0; j < n; j++) {
+      if (region[j] > 2 || ((region[j] === 0) !== (pend[j] === 255))) throw new Error("Región o pendiente inválida en celda " + j);
+    }
+    // Centro de píxel global en Web Mercator → celda de la malla geográfica.
+    function indiceMercator(x, y, mundo) {
+      return indice(x * 360 / mundo - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * y / mundo))) * 180 / Math.PI);
+    }
 
     function grad(k) {
       if (k === 255) return NaN;
@@ -39,11 +47,19 @@
       };
     }
     function punto(lon, lat) { var i = indice(lon, lat); return i < 0 ? null : celda(i); }
-    // Celda de tierra más cercana (hasta 3 celdas), para puertos y orillas.
-    function puntoTierra(lon, lat) {
+    // Busca hasta tres filas y tres columnas. La distancia informada es al centro utilizado.
+    function puntoTierra(lon, lat, permitir) {
       var i = indice(lon, lat);
       if (i < 0) return null;
-      if (region[i] !== 0) return celda(i);
+      function resultado(j) {
+        var c = celda(j), rad = Math.PI / 180;
+        var h = Math.sin((c.lat-lat)*rad/2)**2 + Math.cos(lat*rad)*Math.cos(c.lat*rad)*Math.sin((c.lon-lon)*rad/2)**2;
+        c.distanciaKm = 12742 * Math.asin(Math.sqrt(h));
+        c.sustituida = i !== j;
+        return c;
+      }
+      if (region[i] !== 0) return resultado(i);
+      if (permitir === false) return null;
       var r0 = Math.floor(i / meta.nc), c0 = i - r0 * meta.nc, mejor = -1, md = Infinity;
       for (var dr = -3; dr <= 3; dr++) for (var dc = -3; dc <= 3; dc++) {
         var r = r0 + dr, c = c0 + dc;
@@ -51,24 +67,35 @@
         var j = r * meta.nc + c, d = dr * dr + dc * dc;
         if (region[j] !== 0 && d < md) { md = d; mejor = j; }
       }
-      return mejor < 0 ? null : celda(mejor);
+      return mejor < 0 ? null : resultado(mejor);
     }
     return {
       meta: meta, region: region, pend: pend, drio: drio, dcosta: dcosta, elev: elev,
-      grad: grad, indice: indice, celda: celda, punto: punto, puntoTierra: puntoTierra
+      grad: grad, indice: indice, indiceMercator: indiceMercator, celda: celda, punto: punto, puntoTierra: puntoTierra
     };
   }
 
   // Carga en el navegador (fetch + DecompressionStream).
-  function cargar(base) {
+  async function comprobarHuella(ab, esperada, subtle) {
+    var digest = await subtle.digest("SHA-256", ab);
+    var hex = Array.from(new Uint8Array(digest), function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+    if (esperada !== hex) throw new Error("La huella de las capas no coincide con la revisión.");
+  }
+  function cargar(base, esperada) {
     return fetch(base + "capas.json?v=20261219d").then(function (r) { return r.json(); }).then(function (meta) {
       return fetch(base + "capas.bin.gz?v=20261219d").then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         if (typeof DecompressionStream === "undefined") throw new Error("Este navegador no puede descomprimir las capas (falta DecompressionStream). Prueba con una versión reciente de Chrome, Firefox o Safari.");
         return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-      }).then(function (ab) { return crear(meta, ab); });
+      }).then(async function (ab) {
+        if (esperada && window.crypto && crypto.subtle) await comprobarHuella(ab, esperada, crypto.subtle);
+        if (meta.nc !== 744 || meta.nr !== 816 || meta.lon0 !== -81.2 || meta.lat1 !== 1.6 ||
+            meta.d !== 1/120 || meta.pend.pasos !== 253 || meta.pend.log10min !== -5 || meta.pend.log10max !== 0)
+          throw new Error("Geometría o codificación de capas incompatible.");
+        return crear(meta, ab);
+      });
     });
   }
 
-  return { crear: crear, cargar: cargar };
+  return { crear: crear, cargar: cargar, comprobarHuella: comprobarHuella };
 });

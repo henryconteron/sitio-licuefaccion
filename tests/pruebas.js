@@ -59,7 +59,7 @@ var esp = {
   usgsL: [1.417553345, 0.268584431, 4.732082598, 1.764759601, 6.098616151, 17.83890389, 5.329037755, 0.026094205, 7.090862255, 1.750645015]
 };
 var maxDif = 0;
-// OpenQuake aplica los topes de 2500 mm y 150 cm/s; en estos sitios no actúan.
+// GEM 3.24.0 aplica topes efectivos de 1700 mm y 150 cm/s; en estos sitios no actúan.
 sitios.forEach(function (s, i) {
   var c = M.zhuCostero({ pgv: pgv[i], vs30: s[0], dr: s[1], dc: s[2], precip: s[4] });
   var g = M.zhuGeneral({ pgv: pgv[i], vs30: s[0], dw: s[3], wtd: s[5], precip: s[4] });
@@ -77,11 +77,11 @@ ok(M.zhuGeneral({ pgv: 2.9, vs30: 200, precip: 1000, dw: 0, wtd: 0 }).P === 0, "
 ok(M.zhuGeneral({ pgv: 50, vs30: 621, precip: 1000, dw: 0, wtd: 0 }).P === 0, "Vs30 > 620 → P = 0");
 ok(M.zhuGeneral({ pgv: 50, vs30: 620, precip: 1000, dw: 0, wtd: 0 }).P > 0, "Vs30 = 620 se calcula");
 ok(M.usgs({ pgv: 50, pga: 0.09, mw: 7, vs30: 250, precip: 1000, dw: 0, wtd: 0 }).P === 0, "USGS PGA < 0.1 g → 0");
-ok(M.usgs({ pgv: 50, pga: 0.3, mw: 7, vs30: 250, precip: 1000, dw: 0, wtd: 0, pendiente: 6 }).P === 0, "USGS pendiente > 5° → 0");
+ok(M.usgs({ pgv: 50, pga: 0.3, mw: 7, vs30: 250, precip: 1000, dw: 0, wtd: 0, pendiente: 6 }).P === null, "USGS pendiente > 5° → excluida");
 ok(M.usgs({ pgv: 50, pga: 0.3, mw: 7, vs30: 250, precip: 1000, dw: 0, wtd: 0, pendiente: 4 }).P > 0, "USGS pendiente 4° se calcula");
 cerca(M.factorMagnitud(6), 0.5, 1e-12, "factor de magnitud en M6");
 cerca(M.usgs({ pgv: 400, pga: 1, mw: 9, vs30: 250, precip: 4000, dw: 0, wtd: 0 }, M.opcionesTopes("oq")).X,
-  M.zhuGeneral({ pgv: 150, vs30: 250, precip: 2500, dw: 0, wtd: 0 }, M.factorMagnitud(9)).X, 1e-12, "topes de OpenQuake");
+  M.zhuGeneral({ pgv: 150, vs30: 250, precip: 1700, dw: 0, wtd: 0 }, M.factorMagnitud(9)).X, 1e-12, "topes de OpenQuake");
 cerca(M.usgs({ pgv: 400, pga: 1, mw: 9, vs30: 250, precip: 4000, dw: 0, wtd: 0 }, M.opcionesTopes("rb20")).X,
   M.zhuGeneral({ pgv: 400, vs30: 250, precip: 1700, dw: 0, wtd: 0 }, M.factorMagnitud(9)).X, 1e-12, "tope de lluvia de Rashidian y Baise");
 cerca(M.usgs({ pgv: 400, pga: 1, mw: 9, vs30: 250, precip: 4000, dw: 0, wtd: 0 }, M.opcionesTopes("no")).X,

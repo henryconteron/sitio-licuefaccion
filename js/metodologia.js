@@ -41,13 +41,14 @@
     ec("\\mathrm{LSE}(P) = \\frac{a}{\\left(1 + b\\,e^{-cP}\\right)^2}"),
     "<p>con " + i("a = 42.08,\\ b = 62.59,\\ c = 11.43") + " para el modelo 1 y " + i("a = 49.15,\\ b = 42.40,\\ c = 9.165") + " para el modelo 2. Por eso un valor de " + i("P") + " de 0.3 o 0.4, que parece bajo, ya es alto: los autores proponen 0.3 como umbral conservador y 0.4 como equilibrado para decir que se espera licuefacción.</p>",
 
-    "<h3>3. Versión del USGS (Ground Failure)</h3>",
-    "<p>El producto Ground Failure del USGS (Allstadt et al., 2022) usa el modelo 2 con estos cambios, que la herramienta aplica en la fila «USGS»:</p>",
+    "<h3>3. Adaptación local de Ground Failure</h3>",
+    "<p>El producto Ground Failure del USGS (Allstadt et al., 2022) usa el modelo 2 con estos cambios, que la herramienta aplica en la fila «Adaptación local»:</p>",
     "<ul>",
+    "<li>El corte de 3 cm/s se evalúa antes de escalar la velocidad por magnitud. Un valor excluido por pendiente queda sin P ni LSE. La curva de extensión conserva su valor para P igual a cero en las celdas evaluables.</li>",
     "<li>Factor de magnitud sobre la PGV, para no sobrestimar en sismos moderados: " + i("\\mathrm{PGV}' = \\mathrm{PGV}\\big/\\left(1 + e^{-2(M_w-6)}\\right)") + ".</li>",
     "<li>" + i("P = 0") + " si la PGA es menor que 0.1 g (Rashidian y Baise, 2020).</li>",
     "<li>No se calcula licuefacción donde la pendiente pasa de 5°.</li>",
-    "<li>Tope de lluvia. Rashidian y Baise (2020) encontraron que el modelo sobrestima donde la lluvia anual pasa de 1700 mm (el cuartil superior de su base de datos); por defecto la lluvia se limita a ese valor. La página técnica del USGS no menciona un tope; la implementación de OpenQuake usa 2500 mm y además limita la PGV a 150 cm/s, citando a Allstadt et al. (2022), algo que no pude confirmar en ese artículo. Las tres opciones están en «Opciones de los modelos». En la Amazonía, con más de 3000 mm al año, la elección importa.</li>",
+    "<li>Tope de lluvia. Rashidian y Baise (2020) encontraron que el modelo sobrestima donde la lluvia anual pasa de 1700 mm (el cuartil superior de su base de datos); por defecto la lluvia se limita a ese valor. La página técnica del USGS no menciona un tope; <a href='https://github.com/gem/oq-engine/blob/v3.24.0/openquake/sep/liquefaction/liquefaction.py#L449-L465'>OpenQuake 3.24.0</a> limita PGV a 150 cm/s y lluvia a 2500 mm antes de invocar una función que vuelve a limitar la lluvia a 1700 mm. El modo histórico conserva el primer tope sin el segundo. Las cuatro opciones están en «Opciones de los modelos». En la Amazonía, con más de 3000 mm al año, la elección importa.</li>",
     "</ul>",
     "<p>El área total equivalente licuada de un sismo es la suma " + i("H = \\sum_i \\mathrm{LSE}_i A_i") + " sobre las celdas con PGA ≥ 0.1 g. El USGS da alerta amarilla por encima de 10 km², naranja por encima de 100 y roja por encima de 1 000.</p>",
 

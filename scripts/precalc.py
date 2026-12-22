@@ -1,9 +1,18 @@
 # Precalcula capas para Ecuador continental a partir de teselas Terrarium (z9) y Natural Earth 10m.
-# Uso: python3 precalc.py salida.bin   (necesita numpy, scipy, Pillow; teselas en /tmp/dem/tiles y Natural Earth en /tmp/ne, ver README)
-import math, json, sys, heapq, numpy as np
+import argparse, gzip, hashlib, heapq, json, math
+from pathlib import Path
+import numpy as np
+from insumos import verificar
 from PIL import Image, ImageDraw
 from scipy import ndimage
-TD="/tmp/dem/tiles"; NE="/tmp/ne"; OUT=sys.argv[1]
+p = argparse.ArgumentParser(description="Reconstruye la malla en un directorio nuevo.")
+p.add_argument("insumos", type=Path)
+p.add_argument("salida", type=Path)
+args = p.parse_args()
+verificar(args.insumos)
+TD = args.insumos / "tiles"
+NE = args.insumos / "ne"
+args.salida.mkdir(parents=True, exist_ok=False)
 Z=9; N=2**Z; TS=256
 # ---------- mosaico
 X0,X1,Y0,Y1=139,150,252,264
@@ -41,8 +50,8 @@ def raster(geoms,scale=4):
         d.polygon(pts,fill=255 if k==0 else 0)
   a=np.asarray(img.resize((NC,NR),Image.BOX))
   return a>=128
-land=raster([f["geometry"] for f in json.load(open(f"{NE}/ne_10m_land.geojson"))["features"]])
-ec=[f["geometry"] for f in json.load(open(f"{NE}/ne_10m_admin_0_countries.geojson"))["features"] if f["properties"].get("ADM0_A3")=="ECU"]
+land=raster([f["geometry"] for f in json.load(open(f"{NE}/ne_10m_land.geojson",encoding="utf-8"))["features"]])
+ec=[f["geometry"] for f in json.load(open(f"{NE}/ne_10m_admin_0_countries.geojson",encoding="utf-8"))["features"] if f["properties"].get("ADM0_A3")=="ECU"]
 ecu=raster(ec)
 print("tierra",land.mean(),"ecuador",ecu.sum())
 # ---------- Priority-Flood + epsilon (Barnes et al., 2014) y D8
@@ -70,7 +79,7 @@ while h:
       heapq.heappush(h,(fill[rr,cc],rr,cc))
 print("flood ok",len(order))
 # receptor D8: en orden de inundación, cada celda drena hacia la celda que la inundó? Usamos la pendiente más fuerte en el DEM rellenado.
-dy=463.3; 
+dy=463.3
 coslat=np.cos(np.radians(latc))[:,None]*np.ones((1,NC))
 best=np.full((NR,NC),-1,np.int64); bs=np.zeros((NR,NC))
 P=np.pad(fill,1,constant_values=-1e9)
@@ -114,8 +123,23 @@ drq=np.clip(np.round(dr30*10),0,254).astype(np.uint8)
 dcq=np.clip(np.round(dc30*10),0,65535).astype(np.uint16)
 eq=np.clip(np.round(e30),-500,7000).astype(np.int16)
 hdr={"lon0":-81.2,"lat1":1.6,"d":1/120,"nc":EC,"nr":ER,"pend":{"log10min":-5,"log10max":0,"pasos":253}}
-with open(OUT,"wb") as f:
-  for a in (reg,k,drq,dcq,eq): f.write(a.astype(a.dtype.newbyteorder('<')).tobytes())
-json.dump(hdr,open(OUT+".json","w"))
+if not np.isfinite(grad[reg!=0]).all() or np.any((reg!=0)&(k==255)):
+    raise ValueError("Falta pendiente en tierra")
+raw = b"".join(a.astype(a.dtype.newbyteorder('<')).tobytes() for a in (reg,k,drq,dcq,eq))
+packed = gzip.compress(raw, compresslevel=9, mtime=0)
+(args.salida/"capas.bin.gz").write_bytes(packed)
+hdr.update(version="reconstruccion-20261219", fuentes="fuentes-h2.json",
+           sha256=hashlib.sha256(raw).hexdigest(), gzip_sha256=hashlib.sha256(packed).hexdigest())
+(args.salida/"capas.json").write_text(json.dumps(hdr,indent=2),encoding="utf-8")
 
+# Diagnóstico de cuantización frente a los valores previos a la codificación.
+ec = reg == 1
+g = grad[ec]
+dec = np.minimum(1,10**(k[ec].astype(float)*5/253-5))
+cortes = [.0001,.0022,.0063,.018,.05,.10,.138]
+umbral = math.tan(math.radians(5))
+print("Clase distinta",np.count_nonzero(np.digitize(g,cortes)!=np.digitize(dec,cortes)))
+print("Cambio de máscara",np.count_nonzero((g>umbral)!=(dec>umbral)))
+print("Distancia máxima de redondeo (km)",np.max(abs(dr30[ec]-drq[ec]/10)),np.max(abs(dc30[ec]-dcq[ec]/10)))
+print("SHA256 descomprimido",hdr["sha256"])
 print("listo", grad[reg==1].mean(), np.median(grad[reg==1]))

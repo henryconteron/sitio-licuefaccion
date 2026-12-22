@@ -3,14 +3,22 @@
   "use strict";
   var M = window.MOD, CP = window.CAPAS, SH = window.SHAKE;
   var CLAVE = "sitio-licuefaccion-v1";
+  var REVISION = "ecuador-2";
+  var HUELLA = "707b3aae1ec2479ce0d0b929cf45344217d2795ba37e8b7f9b072f33e520a9a8";
+  var privado = false, xmlEsperado = "", errorEnlace = "";
   var ESCENARIO = "https://henryconteron.github.io/escenario-sismico/";
 
   // ---------------------------------------------------------------- utilidades
   function $(id) { return document.getElementById(id); }
-  function num(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return isFinite(v) ? v : NaN; }
+  function numero(texto) {
+    if (typeof texto === "number") return Number.isFinite(texto) ? texto : NaN;
+    if (typeof texto !== "string" || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(texto.trim())) return NaN;
+    return Number(texto);
+  }
+  function num(id) { return numero($(id).value); }
   function f(x, d) { return (x === null || x === undefined || !isFinite(x)) ? "—" : x.toFixed(d); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function pct(x) { if (!isFinite(x)) return "—"; return x < 0.1 ? "< 0.1 %" : (x < 10 ? x.toFixed(1) : x.toFixed(0)) + " %"; }
+  function pct(x) { if (x === null || !isFinite(x)) return "—"; return x < 0.1 ? "< 0.1 %" : (x < 10 ? x.toFixed(1) : x.toFixed(0)) + " %"; }
   function nota(txt) {
     var n = $("i-nota");
     n.textContent = txt; n.classList.toggle("oculta", !txt);
@@ -24,7 +32,7 @@
       x.classList.toggle("activa", a); x.setAttribute("aria-selected", a ? "true" : "false");
     });
     document.querySelectorAll(".panel").forEach(function (x) { x.classList.toggle("activo", x.id === panel); });
-    if (history.replaceState) history.replaceState(null, "", location.pathname + location.search + "#" + panel);
+    if (history.replaceState && !location.hash.startsWith("#calculo=")) history.replaceState(null, "", location.pathname + location.search + "#" + panel);
     if (panel === "sitio" && mapa) setTimeout(function () { mapa.invalidateSize(); }, 50);
     if (panel === "metodologia" && window.METODO && !$("metodo").dataset.listo) {
       window.METODO.render($("metodo")); $("metodo").dataset.listo = "1";
@@ -41,32 +49,97 @@
   var INICIAL = {
     nombre: "Portoviejo", lon: -80.455, lat: -1.055, modo: "manual", mw: 7.8, pga: 0.35, pgv: 40, pgvest: false,
     evento: "us20005j32", precip: 700, wtd: 3, dr: null, dc: null,
-    vsmodo: "medio", vsmed: null, modelo: "usgs", umbral: 0.4, topes: "rb20", p5: true, capa: "vs30"
+    costa: true, vsmodo: "medio", vsmed: null, modelo: "usgs", umbral: 0.4, topes: "rb20", p5: true, capa: "vs30"
   };
   var S = JSON.parse(JSON.stringify(INICIAL));
+  var campos = {
+    lon: "s-lon", lat: "s-lat", mw: "f-mw", pga: "f-pga", pgv: "f-pgv",
+    precip: "a-precip", wtd: "a-wtd", vsmed: "o-vsmed", dr: "a-dr", dc: "a-dc"
+  };
+  function cambiarSitio(lon, lat) {
+    if (lon === S.lon && lat === S.lat) return;
+    $("i-consentir").checked = false;
+    if (S.vsmed > 0) nota("Se retiró el Vs30 medido al cambiar de sitio.");
+    S.lon = lon; S.lat = lat;
+    S.dr = S.dc = S.vsmed = null;
+    $("o-vsmed").value = "";
+    $("a-dr").value = $("a-dc").value = "";
+  }
   function leerGuardado() {
-    try {
-      var g = JSON.parse(localStorage.getItem(CLAVE) || "null");
-      if (g && typeof g === "object") for (var k in INICIAL) if (g[k] !== undefined) S[k] = g[k];
-    } catch (e) { /* sin almacenamiento */ }
     var q = new URLSearchParams(location.search);
-    ["lon", "lat", "mw", "pga", "pgv", "precip", "wtd"].forEach(function (k) {
-      if (q.has(k) && isFinite(parseFloat(q.get(k)))) S[k] = parseFloat(q.get(k));
+    try { privado = localStorage.getItem(CLAVE + "-privado") === "1"; } catch (e) { privado = true; }
+    if (location.hash.startsWith("#calculo=")) {
+      privado = true;
+      try { abrirCalculo(); }
+      catch (e) { errorEnlace = "El cálculo está incompleto o corresponde a otra versión. Reinicia para empezar."; }
+      $("i-guardar").checked = false;
+      return;
+    }
+    $("i-guardar").checked = !privado;
+    // Un enlace de cálculo nunca hereda mediciones ni opciones de otra sesión.
+    var compartido = ["lon","lat","mw","pga","pgv","precip","wtd","evento"].some(function (k) { return q.has(k); });
+    if (compartido) { privado = true; $("i-guardar").checked = false; }
+    if (!compartido && !privado) {
+      try {
+        var g = JSON.parse(localStorage.getItem(CLAVE) || "null");
+        if (g && typeof g === "object") Object.keys(INICIAL).forEach(function (k) {
+          if (g[k] === undefined) return;
+          if (k === "topes" && g[k] === "oq" && !g.revision) { S.topes = "local2500"; return; }
+          // Una corrección local necesita las dos coordenadas de su sitio.
+          if ((k === "vsmed" || k === "dr" || k === "dc") &&
+              !(Number.isFinite(numero(g.lon)) && Number.isFinite(numero(g.lat)))) return;
+          if (campos[k]) {
+            if (g[k] !== null || INICIAL[k] !== null) S[k] = numero(g[k]);
+          } else if (typeof g[k] === typeof INICIAL[k]) S[k] = g[k];
+        });
+      } catch (e) { /* sin almacenamiento */ }
+    }
+    ["lon","lat","mw","pga","pgv","precip","wtd"].forEach(function (k) {
+      if (q.has(k)) S[k] = numero(q.get(k));
     });
-    if (q.has("lon") || q.has("lat")) { S.dr = null; S.dc = null; }
+    if (compartido) S.nombre = "Sitio compartido";
     if (q.has("nombre")) S.nombre = q.get("nombre").slice(0, 40);
     if (q.has("evento")) { S.evento = q.get("evento").slice(0, 30); S.modo = "shakemap"; }
     if (S.modo !== "shakemap") S.modo = "manual";
-    if (!M.TOPES[S.topes]) S.topes = "rb20";
+    var opciones = { modelo: "o-modelo", topes: "o-topes", vsmodo: "o-vsmodo", umbral: "o-umbral", capa: "m-capa" };
+    Object.keys(opciones).forEach(function (k) {
+      if (!Array.from($(opciones[k]).options).some(function (op) { return op.value === String(S[k]); })) S[k] = INICIAL[k];
+    });
   }
-  function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { /* nada */ } }
+  function validar() {
+    var valido = !errorEnlace;
+    Object.keys(campos).forEach(function (k) {
+      var input = $(campos[k]), valor = S[k];
+      var manual = k === "pga" || k === "pgv" || k === "mw";
+      var omitir = (manual && S.modo !== "manual") || (k === "pgv" && S.pgvest);
+      var error = !omitir && valor !== null && (!Number.isFinite(valor) || valor < Number(input.min) || valor > Number(input.max));
+      var aviso = $(input.id + "-error");
+      if (error && !aviso) {
+        aviso = document.createElement("small");
+        aviso.id = input.id + "-error"; aviso.className = "aviso";
+        input.insertAdjacentElement("afterend", aviso);
+        input.setAttribute("aria-describedby", aviso.id);
+      }
+      if (aviso) aviso.textContent = error ? "Introduce un valor entre " + input.min + " y " + input.max +
+        (k === "pga" ? " g. Por ejemplo, 35 %g equivale a 0,35 g." : ".") : "";
+      if (aviso) aviso.hidden = !error;
+      input.setAttribute("aria-invalid", error ? "true" : "false");
+      if (error) valido = false;
+    });
+    return valido;
+  }
+  function guardar() {
+    if (privado || !validar()) return;
+    try { localStorage.setItem(CLAVE, JSON.stringify(Object.assign({ revision: REVISION }, S))); }
+    catch (e) { nota("No se pudo guardar el sitio en este navegador."); }
+  }
 
   // ---------------------------------------------------------------- datos
   var K = null, SM = null, mapa = null, marca = null, capaRaster = null, marcoSM = null, leyenda = null;
 
   function sitioActual() {
     if (!K) return null;
-    var c = K.puntoTierra(S.lon, S.lat);
+    var c = K.puntoTierra(S.lon, S.lat, S.costa);
     if (!c) return { fuera: true };
     var g = c.grad, wa = M.vs30Pendiente(g, "activo", S.vsmodo);
     var vs = S.vsmed > 0 ? S.vsmed : wa.vs30;
@@ -83,7 +156,7 @@
       if (!SM) return null;
       var a = SH.valor(SM, "pga", lon, lat), v = SH.valor(SM, "pgv", lon, lat);
       if (a === null || v === null) return { fuera: true };
-      return { pga: a, pgv: v, mw: SM.evento ? SM.evento.mw : S.mw, svel: SH.valor(SM, "svel", lon, lat), fuente: "shakemap" };
+      return { pga: a, pgv: v, mw: SM.evento.mw, svel: SH.valor(SM, "svel", lon, lat), fuente: "shakemap" };
     }
     var pgv = S.pgvest ? M.pgvDePga(S.pga) : S.pgv;
     return { pga: S.pga, pgv: pgv, mw: S.mw, estimada: S.pgvest, fuente: "manual" };
@@ -100,10 +173,13 @@
 
   // ---------------------------------------------------------------- formulario
   function aFormulario() {
+    $("s-costa").checked = S.costa;
     $("s-nombre").value = S.nombre; $("s-lon").value = S.lon; $("s-lat").value = S.lat;
     $("f-mw").value = S.mw; $("f-pga").value = S.pga; $("f-pgv").value = S.pgv; $("f-pgvest").checked = !!S.pgvest;
     $("f-evento").value = S.evento; $("a-precip").value = S.precip; $("a-wtd").value = S.wtd;
-    $("o-vsmodo").value = S.vsmodo; $("o-vsmed").value = S.vsmed > 0 ? S.vsmed : "";
+    $("o-vsmodo").value = S.vsmodo; $("o-vsmed").value = S.vsmed === null ? "" : S.vsmed;
+    if (S.dr !== null) $("a-dr").value = S.dr;
+    if (S.dc !== null) $("a-dc").value = S.dc;
     $("o-modelo").value = S.modelo; $("o-umbral").value = String(S.umbral);
     $("o-topes").value = S.topes; $("o-p5").checked = !!S.p5; $("m-capa").value = S.capa;
     document.querySelectorAll("#f-modo button").forEach(function (b) { b.classList.toggle("activa", b.dataset.modo === S.modo); });
@@ -113,52 +189,62 @@
   }
 
   function desdeFormulario() {
+    S.costa = $("s-costa").checked;
     S.nombre = $("s-nombre").value.trim() || "Sitio";
-    var lo = num("s-lon"), la = num("s-lat");
-    if (isFinite(lo) && isFinite(la) && (lo !== S.lon || la !== S.lat)) { S.lon = lo; S.lat = la; S.dr = null; S.dc = null; }
-    ["mw", "pga", "pgv", "precip", "wtd"].forEach(function (k) {
-      var id = { mw: "f-mw", pga: "f-pga", pgv: "f-pgv", precip: "a-precip", wtd: "a-wtd" }[k], v = num(id);
-      if (isFinite(v) && v >= 0) S[k] = v;
-    });
+    cambiarSitio(num("s-lon"), num("s-lat"));
+    ["mw", "pga", "pgv", "precip", "wtd"].forEach(function (k) { S[k] = num(campos[k]); });
     S.pgvest = $("f-pgvest").checked;
     S.evento = $("f-evento").value.trim();
     S.vsmodo = $("o-vsmodo").value;
-    var vm = num("o-vsmed"); S.vsmed = isFinite(vm) && vm > 0 ? vm : null;
+    var med = $("o-vsmed");
+    S.vsmed = med.value === "" && !med.validity.badInput ? null : num("o-vsmed");
     S.modelo = $("o-modelo").value; S.umbral = parseFloat($("o-umbral").value);
     S.topes = $("o-topes").value; S.p5 = $("o-p5").checked; S.capa = $("m-capa").value;
   }
 
   // ---------------------------------------------------------------- resultados
-  var NOMBRES = { usgs: "USGS (Allstadt et al., 2022)", general: "Zhu et al. (2017) general", costero: "Zhu et al. (2017) costero" };
+  var NOMBRES = { usgs: "Adaptación local de Ground Failure", general: "Zhu et al. (2017) general", costero: "Zhu et al. (2017) costero · exploratorio" };
   var CORTES = {
     pgv: "PGV menor que 3 cm/s: el modelo asigna 0.",
     vs30: "Vs30 mayor que 620 m/s: suelo firme o roca, el modelo asigna 0.",
-    pga: "PGA menor que 0.1 g: la versión del USGS asigna 0.",
-    pendiente: "Pendiente mayor que 5°: la versión del USGS no calcula licuefacción ahí."
+    pga: "PGA menor que 0.1 g: la adaptación local asigna 0.",
+    pendiente: "Pendiente mayor que 5°: la adaptación local excluye la celda si el filtro está activo."
   };
   function etiqueta(P) {
     return P >= S.umbral ? "<span class='etiqueta alta'>sobre el umbral</span>" : "";
   }
 
   function render() {
+    if (!validar()) {
+      actualizarEnlaceEscenario(null);
+      $("s-cifras").textContent = $("s-avisos").textContent = "";
+      if ($("o-vsmed").getAttribute("aria-invalid") === "true") $("o-avanzadas").open = true;
+      $("r-res").textContent = errorEnlace || "Revisa los campos indicados antes de calcular.";
+      dibujarCapa();
+      return;
+    }
     var st = sitioActual();
     actualizarEnlaceEscenario(st);
     if (!K) { $("r-res").innerHTML = "<p class='nota'>Cargando las capas…</p>"; return; }
     if (marca) marca.setLatLng([S.lat, S.lon]);
     if (st.fuera) {
+      $("a-dr").value = $("a-dc").value = "";
       $("s-cifras").innerHTML = "";
-      $("s-avisos").innerHTML = "<p class='aviso'>El punto está fuera de la zona con capas (Ecuador continental, de 81.2° a 75.0° O y de 5.2° S a 1.6° N). Galápagos no está incluido.</p>";
+      $("s-avisos").textContent = "Sin terreno válido en este punto. Comprueba la cobertura continental o la opción de tierra cercana.";
       $("r-res").innerHTML = ""; return;
     }
     var c = st.celda;
-    $("a-dr").value = f(st.dr, 1); $("a-dc").value = f(st.dc, 1);
+    $("a-dr").value = S.dr === null ? f(st.dr, 1) : S.dr;
+    $("a-dc").value = S.dc === null ? f(st.dc, 1) : S.dc;
     $("s-cifras").innerHTML =
       cifra("Elevación", c.elev + " m") + cifra("Pendiente", f(st.pend, 2) + "°", "gradiente " + st.grad.toPrecision(2)) +
       cifra("Río más cercano", (st.drMas ? "> " : "") + f(st.dr, 1) + " km") + cifra("Costa", f(st.dc, 1) + " km");
     var avisos = [];
+    if (!window.crypto || !crypto.subtle) avisos.push("Este navegador no permite verificar la huella de la malla. Abre la aplicación con HTTPS para reproducir el cálculo.");
     if (c.region === 2) avisos.push("Este punto está fuera de Ecuador; las capas llegan hasta ahí pero el mapa y la validación se centran en Ecuador.");
-    if (c.lon !== undefined && (Math.abs(c.lon - S.lon) > 0.006 || Math.abs(c.lat - S.lat) > 0.006)) avisos.push("El punto cae en el mar en esta malla; se usa la celda de tierra más cercana.");
-    $("s-avisos").innerHTML = avisos.map(function (a) { return "<p class='aviso'>" + esc(a) + "</p>"; }).join("");
+    avisos.push("Celda " + c.i + " · centro " + f(c.lon, 5) + "°, " + f(c.lat, 5) + "° · a " + f(c.distanciaKm, 2) + " km del punto.");
+    if (c.sustituida) avisos.push("El punto cae en el mar. El suelo se toma de tierra cercana y la sacudida en las coordenadas solicitadas. Puedes desactivar esta sustitución.");
+    $("s-avisos").innerHTML = avisos.map(function (a) { return "<p class='nota'>" + esc(a) + "</p>"; }).join("");
 
     var sa = sacudidaEn(S.lon, S.lat), h = "";
     $("r-titulo").textContent = "Resultados: " + S.nombre;
@@ -175,7 +261,7 @@
       var r = evaluar(st, sa);
       h += "<h3>Licuefacción</h3>";
       h += "<p class='nota'>Sacudida: PGA " + f(sa.pga, 3) + " g · PGV " + f(sa.pgv, 1) + " cm/s" + (sa.estimada ? " (estimada desde la PGA)" : "") + " · Mw " + f(sa.mw, 1) +
-        (sa.fuente === "shakemap" ? " · del ShakeMap" : "") + ".</p>";
+        (sa.fuente === "shakemap" ? " · ShakeMap " + esc(identidad(SM)) : "") + ".</p>";
       h += "<div class='tabla'><table><thead><tr><th>Modelo</th><th class='num'>Probabilidad</th><th class='num'>Área licuada</th><th></th></tr></thead><tbody>";
       ["usgs", "general", "costero"].forEach(function (k) {
         var x = r[k];
@@ -186,8 +272,12 @@
       var cortes = {};
       ["usgs", "general", "costero"].forEach(function (k) { if (r[k].corte) cortes[r[k].corte] = 1; });
       Object.keys(cortes).forEach(function (k) { h += "<p class='nota'>" + CORTES[k] + "</p>"; });
-      h += "<p class='nota'>La probabilidad es la que da la regresión logística; el área licuada (LSE) es el porcentaje de la celda que se espera con evidencias de licuefacción en superficie (ecuación 2 de Zhu et al., 2017). Zhu et al. (2017) proponen 0.3 como umbral conservador y 0.4 como equilibrado para decir que se espera licuefacción; la etiqueta marca P ≥ " + S.umbral + ". Con celdas de 1 km el modelo rara vez pasa de 0.4 (en Pedernales 2016 el máximo del USGS fue 0.45), así que conviene mirar también el área licuada. El modelo costero es para sismos cuya licuefacción quedó, en promedio, a menos de 20 km de la costa.</p>";
-      h += sensibilidad(st, sa);
+      h += "<p class='nota'>P es la probabilidad condicional del modelo regional. LSE es el porcentaje esperado de la celda con manifestaciones superficiales. No hay calibración puntual en Ecuador. Un guion indica exclusión. El umbral P ≥ " + S.umbral + " sirve para comparar sitios.</p>";
+      h += "<p class='nota'>Usa el general para comparación regional. El costero es exploratorio salvo que las manifestaciones del evento se concentren en promedio a menos de 20 km de la costa.</p>";
+      h += "<p class='nota'>Adaptación local · " + esc($("o-topes").selectedOptions[0].textContent) +
+        ". Lluvia efectiva " + r.usgs.precipUsada + " mm. PGV " + f(r.usgs.pgvUsada, 2) +
+        " cm/s antes de aplicar el factor " + f(r.usgs.factor, 4) + ". El corte de 3 cm/s se aplica antes de escalar.</p>";
+      if (r[S.modelo].P !== null) h += sensibilidad(st, sa);
     }
     h += "<p><a class='boton suave mini' href='" + esc(enlaceEscenario(st)) + "' target='_blank' rel='noopener'>Abrir este sitio en el escenario sísmico</a></p>";
     $("r-res").innerHTML = h;
@@ -222,11 +312,14 @@
   }
 
   function enlaceEscenario(st) {
-    var vs = st && !st.fuera ? Math.round(st.vs30) : 360;
+    var vs = Math.round(st.vs30);
     var nom = (S.nombre || "Sitio").replace(/[;,]/g, " ");
     return ESCENARIO + "?sitios=" + encodeURIComponent([nom, S.lon.toFixed(4), S.lat.toFixed(4), vs, "auto"].join(","));
   }
-  function actualizarEnlaceEscenario(st) { $("f-escenario").href = enlaceEscenario(st); }
+  function actualizarEnlaceEscenario(st) {
+    if (st && !st.fuera) $("f-escenario").href = enlaceEscenario(st);
+    else $("f-escenario").removeAttribute("href");
+  }
 
   // ---------------------------------------------------------------- mapa
   var COL_VS = ["#7a0403", "#c42503", "#f05b12", "#fca50a", "#b5de2b", "#35b779", "#21918c", "#31688e"];
@@ -241,11 +334,15 @@
   function bin(v, cortes) { var i = 0; while (i < cortes.length && v >= cortes[i]) i++; return i; }
 
   function crearMapa() {
-    mapa = L.map("mapa", { zoomControl: true }).setView([S.lat, S.lon], 9);
+    mapa = L.map("mapa", { zoomControl: true }).setView(validar() ? [S.lat, S.lon] : [INICIAL.lat, INICIAL.lon], 9);
     var bases = {
-      "OpenStreetMap": L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; colaboradores de OpenStreetMap" }),
-      "Topográfico (OpenTopoMap)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "Mapa &copy; OpenTopoMap (CC-BY-SA), datos &copy; OpenStreetMap" }),
-      "Satélite (Esri)": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imágenes &copy; Esri, Maxar, Earthstar Geographics" })
+      "Sin fondo externo": L.layerGroup(),
+      "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, attribution: "&copy; <a href='https://www.openstreetmap.org/copyright'>colaboradores de OpenStreetMap</a>" }),
+      "Topográfico (OpenTopoMap)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+        maxZoom: 17, attribution: "Mapa &copy; <a href='https://opentopomap.org/about'>OpenTopoMap</a> (<a href='https://creativecommons.org/licenses/by-sa/3.0/'>CC BY-SA 3.0</a>) · <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> · SRTM" }),
+      "Satélite (Esri)": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19, attribution: "Imágenes &copy; <a href='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'>Esri, Vantor, Earthstar Geographics y comunidad SIG</a>" })
     };
     bases["OpenStreetMap"].addTo(mapa);
     L.control.layers(bases, null, { collapsed: true }).addTo(mapa);
@@ -253,28 +350,55 @@
     leyenda = L.control({ position: "bottomright" });
     leyenda.onAdd = function () { var d = L.DomUtil.create("div", "leyenda-mapa"); d.id = "leyenda"; return d; };
     leyenda.addTo(mapa);
-    marca = L.marker([S.lat, S.lon]).addTo(mapa);
+    marca = L.marker(mapa.getCenter()).addTo(mapa);
     mapa.on("click", function (e) {
-      S.lon = +e.latlng.lng.toFixed(4); S.lat = +e.latlng.lat.toFixed(4); S.dr = null; S.dc = null;
+      cambiarSitio(+e.latlng.lng.toFixed(4), +e.latlng.lat.toFixed(4));
       if (S.nombre === INICIAL.nombre || /^Sitio( \d+)?$/.test(S.nombre)) S.nombre = "Sitio";
-      aFormulario(); guardar(); render();
+      aFormulario(); guardar(); render(); redibujar();
     });
   }
 
-  // Dibuja la capa elegida sobre toda la malla (una imagen de 744 × 816 celdas).
-  var lienzo = null;
+  // Cada píxel de una tesela se asigna por su centro a la celda geográfica.
+  // Se conserva el ráster original de colores. Solo se reproyecta la vista.
+  function capaProyectada(m, colores) {
+    var capa = L.gridLayer({ pane: "overlayPane", tileSize: 256, maxZoom: 19, noWrap: true, interactive: false,
+      bounds: [[m.lat1 - m.nr*m.d, m.lon0], [m.lat1, m.lon0 + m.nc*m.d]] });
+    capa.createTile = function (coord) {
+      var canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 256;
+      canvas.className = "capa-raster";
+      var ctx = canvas.getContext("2d"), img = ctx.createImageData(256, 256);
+      var mundo = 256 * Math.pow(2, coord.z), cols = new Int32Array(256);
+      var origen = (m.lon0 + m.d / 2 + 180) / 360 * mundo;
+      for (var x = 0; x < 256; x++) {
+        var lon = (coord.x * 256 + x + 0.5) * 360 / mundo - 180;
+        cols[x] = Math.floor((lon - m.lon0) / m.d);
+      }
+      for (var y = 0; y < 256; y++) {
+        var inicio = K.indiceMercator(origen, coord.y * 256 + y + 0.5, mundo);
+        if (inicio < 0) continue;
+        for (var j = 0; j < 256; j++) {
+          if (cols[j] < 0 || cols[j] >= m.nc) continue;
+          var desde = (inicio + cols[j]) * 4, hasta = (y * 256 + j) * 4;
+          for (var k = 0; k < 4; k++) img.data[hasta+k] = colores[desde+k];
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return canvas;
+    };
+    return capa;
+  }
   function dibujarCapa() {
     if (!K || !mapa) return;
     if (capaRaster) { mapa.removeLayer(capaRaster); capaRaster = null; }
+    if (!validar()) { $("leyenda").innerHTML = ""; $("m-nota").textContent = ""; return; }
     var capa = S.capa, m = K.meta, n = m.nc * m.nr;
     if (capa === "ninguna") { $("leyenda").innerHTML = ""; $("m-nota").textContent = ""; return; }
-    if (!lienzo) { lienzo = document.createElement("canvas"); lienzo.width = m.nc; lienzo.height = m.nr; }
-    var ctx = lienzo.getContext("2d"), img = ctx.createImageData(m.nc, m.nr), d = img.data;
-    var htot = 0, nCeldas = 0, area0 = Math.pow(m.d * 111.195, 2);
+    var d = new Uint8ClampedArray(n * 4);
+    var htot = 0, area0 = Math.pow(m.d * 111.195, 2);
     var liq = capa === "P" || capa === "LSE";
     var uniforme = liq ? sacudidaEn(S.lon, S.lat) : null;
     if (liq && S.modo === "shakemap" && !SM) {
-      ctx.putImageData(img, 0, 0);
       $("m-nota").textContent = "Carga un ShakeMap para ver la licuefacción en el mapa.";
       $("leyenda").innerHTML = ""; return;
     }
@@ -290,22 +414,21 @@
         var r = Math.floor(i / m.nc), c = i - r * m.nc;
         var lat = m.lat1 - (r + 0.5) * m.d, lon = m.lon0 + (c + 0.5) * m.d;
         var sa = S.modo === "shakemap" ? sacudidaEn(lon, lat) : uniforme;
-        if (!sa || sa.fuera) continue;
+        if (!sa || sa.fuera) { d.set([133,147,164,125],4*i); continue; }
         var vs = M.vs30Pendiente(g, "activo", S.vsmodo).vs30;
         var drr = K.drio[i] / 10, dcc = K.dcosta[i] / 10, pd = M.gradosDeGradiente(g);
         var base = { pgv: sa.pgv, pga: sa.pga, mw: sa.mw, vs30: vs, precip: S.precip, wtd: S.wtd, dw: Math.min(drr, dcc), dr: drr, dc: dcc, pendiente: pd };
         var res = S.modelo === "usgs" ? M.usgs(base, M.opcionesTopes(S.topes, S.p5)) : S.modelo === "general" ? M.zhuGeneral(base) : M.zhuCostero(base);
-        if (sa.pga >= 0.1) { htot += res.LSE / 100 * area0 * Math.cos(lat * Math.PI / 180); nCeldas++; }
-        if (capa === "P") { if (res.P < 0.05) continue; col = PAL.seq[bin(res.P, CORTES_P)]; }
-        else { if (res.LSE < 0.5) continue; col = PAL.seq[bin(res.LSE, CORTES_L)]; }
-        alfa = 200;
+        if (res.P === null) { d.set([94,73,130,155],4*i); continue; }
+        htot += M.aporteArea(res, sa.pga, area0 * Math.cos(lat * Math.PI / 180));
+        var bajo = capa === "P" ? res.P < 0.05 : res.LSE < 0.5;
+        col = bajo ? [180,220,215] : PAL.seq[capa === "P" ? bin(res.P, CORTES_P) : bin(res.LSE, CORTES_L)];
+        alfa = bajo ? 145 : 200;
       }
       if (!col) continue;
       d[4 * i] = col[0]; d[4 * i + 1] = col[1]; d[4 * i + 2] = col[2]; d[4 * i + 3] = alfa;
     }
-    ctx.putImageData(img, 0, 0);
-    var limites = [[m.lat1 - m.nr * m.d, m.lon0], [m.lat1, m.lon0 + m.nc * m.d]];
-    capaRaster = L.imageOverlay(lienzo.toDataURL(), limites, { className: "capa-raster", interactive: false }).addTo(mapa);
+    capaRaster = capaProyectada(m, d).addTo(mapa);
     leyendaDe(capa);
     var txt = {
       vs30: "Vs30 por rangos de pendiente de Wald y Allen (2007). Fuera de Ecuador se ve atenuado.",
@@ -314,9 +437,12 @@
     }[capa];
     if (liq) {
       txt = NOMBRES[S.modelo] + ", lluvia " + S.precip + " mm y nivel freático " + S.wtd + " m en todo el mapa. ";
-      txt += S.modo === "shakemap" ? "Sacudida del ShakeMap cargado. Área total equivalente licuada en Ecuador (celdas con PGA ≥ 0.1 g): " + htot.toFixed(0) + " km²."
+      txt += S.modo === "shakemap" ? "ShakeMap " + identidad(SM) + ". Área total equivalente licuada en Ecuador (celdas con PGA ≥ 0.1 g): " + htot.toFixed(0) + " km²."
         : "Con la sacudida del sitio en todo el mapa: sirve para comparar la susceptibilidad entre lugares, no es un escenario.";
     }
+    if (liq && S.modelo === "usgs") txt += " " + $("o-topes").selectedOptions[0].textContent + ".";
+    if (liq || capa === "vs30" || capa === "drio") txt += " El mapa regional usa capas originales. Vs30 medido y distancias corregidas solo afectan a la tabla del sitio.";
+    if (liq && S.modelo === "costero") txt += " El modo costero es exploratorio.";
     $("m-nota").textContent = txt;
   }
 
@@ -335,6 +461,11 @@
     else if (capa === "drio") h = barra("Distancia a río (km)", COL_AZ, "< 0.5", "> 5");
     else if (capa === "P") h = barra("Probabilidad", COL_SEQ, "0.05", "> 0.5");
     else if (capa === "LSE") h = barra("Área licuada (%)", COL_SEQ, "0.5", "> 25");
+    if (capa === "P" || capa === "LSE") {
+      h += "<div><i style='background:#b4dcd7'></i>" + (capa === "P" ? "P &lt; 0.05" : "LSE &lt; 0.5 %") + "</div>";
+      if (S.modelo === "usgs" && S.p5) h += "<div><i style='background:#5e4982'></i>Excluida (&gt; 5°)</div>";
+      h += "<div><i style='background:#8593a4'></i>Sin cobertura del evento</div>";
+    }
     $("leyenda").innerHTML = h;
   }
 
@@ -342,99 +473,202 @@
   function redibujar() { clearTimeout(tCapa); tCapa = setTimeout(dibujarCapa, 120); }
 
   // ---------------------------------------------------------------- ShakeMap
-  function cargarShakemap(id, sinCambiarCapa) {
-    var est = $("f-sm-estado");
-    est.textContent = "Buscando el ShakeMap de " + id + " en el USGS…";
+  var turno = 0;
+  function limpiarEvento(mensaje) {
+    turno++;
+    SM = null;
+    if (marcoSM) { mapa.removeLayer(marcoSM); marcoSM = null; }
+    $("f-sm-estado").textContent = mensaje;
+    render(); dibujarCapa();
+    return turno;
+  }
+  function descargar(id) {
     return SH.urlDeEvento(id).then(function (info) {
-      est.textContent = "Descargando grid.xml" + (info.tam ? " (" + (info.tam / 1e6).toFixed(1) + " MB)" : "") + "…";
       return fetch(info.url).then(function (r) {
         if (!r.ok) throw new Error("El USGS respondió " + r.status + ".");
         return r.text();
       });
-    }).then(function (xml) {
-      return usarShakemap(SH.leer(xml), id, sinCambiarCapa);
+    }).then(leerConHuella);
+  }
+  function cargarShakemap(id, archivo) {
+    var actual = limpiarEvento(archivo ? "Leyendo " + archivo.name + "…" : "Descargando el ShakeMap de " + id + "…");
+    var carga = archivo ? archivo.text().then(leerConHuella) : descargar(id);
+    return carga.then(function (g) {
+      if (actual !== turno) return;
+      if (xmlEsperado && xmlEsperado !== g.huella) throw new Error("La huella del XML difiere del cálculo compartido. Carga el archivo original.");
+      xmlEsperado = "";
+      g.archivo = archivo ? archivo.name : "";
+      g.consulta = archivo ? "" : id;
+      usarShakemap(g);
     }).catch(function (e) {
-      var pag = "https://earthquake.usgs.gov/earthquakes/eventpage/" + encodeURIComponent(id) + "/shakemap/intensity";
-      est.innerHTML = "No se pudo leer el ShakeMap: " + esc(e.message || String(e)) +
-        " Si el navegador bloquea la descarga, baja el grid.xml desde <a href='" + pag + "' target='_blank' rel='noopener'>la página del evento</a> (Downloads) y cárgalo con el botón de archivo.";
-      throw e;
+      if (actual !== turno) return;
+      limpiarEvento("No se pudo leer el ShakeMap. " + (e.message || e));
+      if (archivo) return;
+      var enlace = document.createElement("a");
+      enlace.href = "https://earthquake.usgs.gov/earthquakes/eventpage/" + encodeURIComponent(id) + "/shakemap/intensity";
+      enlace.textContent = " Descargar grid.xml para cargarlo como archivo.";
+      enlace.target = "_blank"; enlace.rel = "noopener";
+      $("f-sm-estado").appendChild(enlace);
     });
   }
-  function usarShakemap(g, id, sinCambiarCapa) {
+  function identidad(g) {
+    return (g.evento.id || g.consulta || "Sin ID") + (g.version ? " · versión " + g.version : "") +
+      (g.archivo ? " · archivo " + g.archivo : "");
+  }
+  function usarShakemap(g) {
     SM = g;
-    var ev = g.evento || {};
-    $("f-sm-estado").textContent = "Cargado: " + (ev.lugar || id) + " · Mw " + f(ev.mw, 1) + (g.version ? " · versión " + g.version : "") +
+    S.evento = g.consulta || g.evento.id || "";
+    $("f-evento").value = S.evento;
+    $("f-sm-estado").textContent = "Cargado: " + identidad(g) + " · Mw " + f(g.evento.mw, 1) +
       " · " + g.nlon + " × " + g.nlat + " puntos.";
     try {
       if (marcoSM) mapa.removeLayer(marcoSM);
       marcoSM = L.rectangle([[g.latMin, g.lonMin], [g.latMax, g.lonMax]], { color: "#9a4a17", weight: 1, fill: false, dashArray: "4 4" }).addTo(mapa);
     } catch (e) { marcoSM = null; /* el marco es solo una ayuda visual */ }
-    if (!sinCambiarCapa && S.modo === "shakemap" && S.capa !== "P" && S.capa !== "LSE") { S.capa = "LSE"; $("m-capa").value = "LSE"; guardar(); }
-    render(); dibujarCapa();
-    return g;
+    if (S.modo === "shakemap" && S.capa !== "P" && S.capa !== "LSE") { S.capa = "LSE"; $("m-capa").value = "LSE"; }
+    guardar(); render(); dibujarCapa();
   }
+  $("f-evento").addEventListener("input", function () {
+    S.evento = this.value.trim();
+    $("f-archivo").value = "";
+    xmlEsperado = "";
+    limpiarEvento("Carga el evento indicado para obtener resultados.");
+  });
   $("f-cargar").addEventListener("click", function () {
     desdeFormulario(); guardar();
-    if (!S.evento) return;
-    cargarShakemap(S.evento).catch(function () { /* el mensaje ya está en pantalla */ });
+    $("f-archivo").value = "";
+    if (!S.evento) { limpiarEvento("Indica el código de evento."); return; }
+    cargarShakemap(S.evento);
   });
-  $("f-archivo").addEventListener("change", function (e) {
-    var file = e.target.files && e.target.files[0];
+  $("f-archivo").addEventListener("change", function () {
+    var file = this.files[0];
     if (!file) return;
-    $("f-sm-estado").textContent = "Leyendo " + file.name + "…";
-    file.text().then(function (t) { usarShakemap(SH.leer(t), file.name); }).catch(function (err) {
-      $("f-sm-estado").textContent = "No se pudo leer el archivo: " + (err.message || err);
-    });
+    this.value = "";
+    cargarShakemap("", file);
   });
 
   // ---------------------------------------------------------------- eventos
   document.querySelectorAll("#f-modo button").forEach(function (b) {
     b.addEventListener("click", function () {
+      if (S.modo !== b.dataset.modo) { xmlEsperado = ""; limpiarEvento("Carga un ShakeMap."); }
       S.modo = b.dataset.modo; aFormulario(); guardar(); render(); redibujar();
     });
   });
-  ["s-nombre", "s-lon", "s-lat", "f-mw", "f-pga", "f-pgv", "f-pgvest", "a-precip", "a-wtd", "o-vsmodo", "o-vsmed", "o-modelo", "o-umbral", "o-topes", "o-p5", "m-capa"].forEach(function (id) {
+  ["s-costa", "s-nombre", "s-lon", "s-lat", "f-mw", "f-pga", "f-pgv", "f-pgvest", "a-precip", "a-wtd", "o-vsmodo", "o-vsmed", "o-modelo", "o-umbral", "o-topes", "o-p5", "m-capa"].forEach(function (id) {
     $(id).addEventListener("change", function () {
       desdeFormulario(); aFormulario(); guardar(); render();
-      if (id === "s-lon" || id === "s-lat") { if (mapa) mapa.panTo([S.lat, S.lon]); }
-      if (!/^s-/.test(id)) redibujar();
-      if ((id === "s-lon" || id === "s-lat") && (S.capa === "P" || S.capa === "LSE") && S.modo === "manual") redibujar();
+      if (id === "s-lon" || id === "s-lat") { if (mapa && validar()) mapa.panTo([S.lat, S.lon]); }
+      redibujar();
     });
   });
   ["a-dr", "a-dc"].forEach(function (id) {
     $(id).addEventListener("change", function () {
-      var v = num(id); if (!(v >= 0)) return;
+      var v = num(id);
       if (id === "a-dr") S.dr = v; else S.dc = v;
-      guardar(); render();
+      guardar(); render(); redibujar();
     });
   });
-  $("a-restaurar").addEventListener("click", function () { S.dr = null; S.dc = null; guardar(); render(); });
+  $("a-restaurar").addEventListener("click", function () { S.dr = null; S.dc = null; guardar(); render(); redibujar(); });
   $("s-gps").addEventListener("click", function () {
     if (!navigator.geolocation) { nota("Este navegador no da la ubicación."); return; }
     navigator.geolocation.getCurrentPosition(function (p) {
-      S.lon = +p.coords.longitude.toFixed(4); S.lat = +p.coords.latitude.toFixed(4); S.dr = null; S.dc = null; S.nombre = "Mi ubicación";
-      aFormulario(); guardar(); render(); if (mapa) mapa.setView([S.lat, S.lon], 11);
+      cambiarSitio(+p.coords.longitude.toFixed(4), +p.coords.latitude.toFixed(4)); S.nombre = "Mi ubicación";
+      aFormulario(); guardar(); render(); redibujar(); if (mapa) mapa.setView([S.lat, S.lon], 11);
     }, function () { nota("No se pudo obtener la ubicación."); }, { enableHighAccuracy: true, timeout: 15000 });
   });
 
+  // El fragmento conserva el cálculo en el cliente, sin nombre ni ruta del archivo.
+  var claves = ["lon","lat","precip","wtd","dr","dc","vsmed","vsmodo","modelo","umbral","topes","p5","capa","modo","costa"];
+  var manuales = ["mw","pga","pgv","pgvest"];
+  function leerConHuella(xml) {
+    var g = SH.leer(xml);
+    if (!window.crypto || !crypto.subtle) return g;
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(xml)).then(function (ab) {
+      g.huella = Array.from(new Uint8Array(ab), function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+      return g;
+    });
+  }
+  function abrirCalculo() {
+    if (!window.crypto || !crypto.subtle) throw new Error();
+    var datos = JSON.parse(decodeURIComponent(location.hash.slice("#calculo=".length)));
+    if (datos.revision !== REVISION || datos.capas !== HUELLA) throw new Error();
+    var copia = Object.assign({}, INICIAL, { nombre: "Sitio compartido" });
+    var selects = { vsmodo: "o-vsmodo", modelo: "o-modelo", umbral: "o-umbral", topes: "o-topes", capa: "m-capa" };
+    claves.concat(datos.modo === "manual" ? manuales : []).forEach(function (k) {
+      var v = datos[k];
+      if (campos[k]) {
+        if (!(v === null && INICIAL[k] === null) && !Number.isFinite(v)) throw new Error();
+      } else if (typeof v !== typeof INICIAL[k]) throw new Error();
+      if (selects[k] && !Array.from($(selects[k]).options).some(function (op) { return op.value === String(v); })) throw new Error();
+      copia[k] = v;
+    });
+    if (datos.modo === "shakemap") {
+      if (typeof datos.evento !== "string" || !/^[a-zA-Z0-9_-]{0,30}$/.test(datos.evento) ||
+          !/^[a-f0-9]{64}$/.test(datos.xml)) throw new Error();
+      copia.evento = datos.evento;
+      xmlEsperado = datos.xml;
+    } else if (datos.modo !== "manual") throw new Error();
+    S = copia;
+  }
+  function copiar(url) {
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+      nota("Enlace copiado.");
+    }, function () { prompt("Copia el enlace:", url); });
+  }
+  $("i-guardar").addEventListener("change", function () {
+    privado = !this.checked;
+    try {
+      if (privado) {
+        localStorage.removeItem(CLAVE);
+        localStorage.setItem(CLAVE + "-privado", "1");
+      } else {
+        localStorage.removeItem(CLAVE + "-privado");
+        guardar();
+      }
+    } catch (e) { nota("No se pudo cambiar el almacenamiento. Comprueba los datos del navegador."); }
+  });
   $("i-enlace").addEventListener("click", function () {
-    var q = new URLSearchParams();
-    q.set("nombre", S.nombre); q.set("lon", S.lon); q.set("lat", S.lat);
-    if (S.modo === "shakemap") q.set("evento", S.evento);
-    else { q.set("mw", S.mw); q.set("pga", S.pga); q.set("pgv", S.pgv); }
-    q.set("precip", S.precip); q.set("wtd", S.wtd);
-    var url = location.origin + location.pathname + "?" + q.toString();
-    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { nota("Enlace copiado."); }, function () { prompt("Copia el enlace:", url); });
+    if (!validar()) return nota("Revisa los campos indicados.");
+    copiar(location.origin + location.pathname + "?lon=" + S.lon.toFixed(2) + "&lat=" + S.lat.toFixed(2));
+  });
+  $("i-calculo").addEventListener("click", function () {
+    if (!window.crypto || !crypto.subtle) return nota("Usa HTTPS o localhost para verificar la malla.");
+    if (!$("i-consentir").checked) return nota("Confirma que quieres incluir los datos exactos.");
+    var st = validar() && sitioActual();
+    if (!st || st.fuera) return nota("Revisa el sitio y los campos indicados.");
+    var datos = { revision: REVISION, capas: HUELLA };
+    claves.forEach(function (k) { datos[k] = S[k]; });
+    if (S.modo === "shakemap") {
+      if (!SM || !SM.huella) return nota("Hace falta un XML válido y un navegador con SHA-256 en HTTPS o localhost.");
+      datos.evento = SM.consulta;
+      datos.xml = SM.huella;
+    } else {
+      manuales.forEach(function (k) { datos[k] = S[k]; });
+      if (S.pgvest) datos.pgv = M.pgvDePga(S.pga);
+    }
+    this.blur();
+    $("i-consentir").checked = false;
+    copiar(location.origin + location.pathname + "#calculo=" + encodeURIComponent(JSON.stringify(datos)));
   });
   $("i-csv").addEventListener("click", function () {
+    if (!validar()) return nota("Revisa los campos indicados.");
+    if (S.modo === "shakemap" && !SM) return nota("Carga un ShakeMap válido antes de exportar.");
     var st = sitioActual(); if (!st || st.fuera) { nota("No hay un sitio válido."); return; }
     var sa = sacudidaEn(S.lon, S.lat);
-    var filas = [["sitio", "lon", "lat", "elev_m", "pendiente_grados", "vs30_ms", "vs30_origen", "clase_nehrp", "dist_rio_km", "dist_costa_km", "lluvia_mm", "nivel_freatico_m", "mw", "pga_g", "pgv_cms", "modelo", "probabilidad", "area_licuada_pct", "corte"]];
+    var filas = [["sitio", "lon", "lat", "elev_m", "pendiente_grados", "vs30_ms", "vs30_origen", "clase_nehrp", "dist_rio_km", "dist_costa_km", "lluvia_mm", "nivel_freatico_m", "mw", "pga_g", "pgv_cms", "modelo", "probabilidad", "area_licuada_pct", "corte", "evento_id", "shakemap_version", "archivo",
+      "revision", "capas_sha256", "xml_sha256", "pgv_origen", "modelo_mapa", "umbral", "vs_modo", "topes", "excluir_5", "lluvia_usada_mm", "pgv_antes_mw_cms", "factor_mw",
+      "celda_id", "celda_lon", "celda_lat", "distancia_centro_km", "sustitucion_costa", "permitir_costa", "rio_manual", "costa_manual", "alcance"]];
     var r = sa && !sa.fuera ? evaluar(st, sa) : null;
     ["usgs", "general", "costero"].forEach(function (k) {
-      filas.push([S.nombre, S.lon, S.lat, st.celda.elev, st.pend.toFixed(3), Math.round(st.vs30), st.medido ? "medido" : (S.vsmodo === "interpolado" ? "pendiente, interpolado (Allen y Wald 2007)" : "pendiente, punto medio (Wald y Allen 2007)"), st.medido ? "" : st.wa.clase,
-        st.dr.toFixed(2), st.dc.toFixed(2), S.precip, S.wtd, sa && !sa.fuera ? sa.mw : "", sa && !sa.fuera ? sa.pga.toFixed(4) : "", sa && !sa.fuera ? sa.pgv.toFixed(2) : "",
-        NOMBRES[k], r ? r[k].P.toFixed(4) : "", r ? r[k].LSE.toFixed(3) : "", r ? r[k].corte : ""]);
+      filas.push([S.nombre, S.lon, S.lat, st.celda.elev, st.pend, st.vs30, st.medido ? "medido" : (S.vsmodo === "interpolado" ? "pendiente, interpolado (Allen y Wald 2007)" : "pendiente, punto medio (Wald y Allen 2007)"), st.medido ? "" : st.wa.clase,
+        st.dr, st.dc, S.precip, S.wtd, sa && !sa.fuera ? sa.mw : "", sa && !sa.fuera ? sa.pga : "", sa && !sa.fuera ? sa.pgv : "",
+        NOMBRES[k], r && r[k].P !== null ? r[k].P : "", r && r[k].LSE !== null ? r[k].LSE : "", r ? r[k].corte : "",
+        SM ? SM.evento.id || SM.consulta : "", SM ? SM.version || "" : "", SM ? SM.archivo : "",
+        REVISION, window.crypto && crypto.subtle ? HUELLA : "", SM ? SM.huella || "" : "", SM ? "ShakeMap" : S.pgvest ? "estimada" : "manual",
+        S.modelo, S.umbral, S.vsmodo, S.topes, S.p5, k === "usgs" && r ? r.usgs.precipUsada : S.precip,
+        r ? (k === "usgs" ? r.usgs.pgvUsada : sa.pgv) : "", k === "usgs" && r ? r.usgs.factor : "",
+        st.celda.i, st.celda.lon, st.celda.lat, st.celda.distanciaKm, st.celda.sustituida, S.costa, S.dr !== null, S.dc !== null,
+        k === "costero" ? "exploratorio regional" : "regional sin calibración puntual"]);
     });
     var csv = filas.map(function (f) { return f.map(function (x) { x = String(x); return /[",;\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(","); }).join("\n");
     var a = document.createElement("a");
@@ -443,9 +677,10 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
   $("i-borrar").addEventListener("click", function () {
-    S = JSON.parse(JSON.stringify(INICIAL)); SM = null; guardar(); aFormulario();
-    if (history.replaceState) history.replaceState(null, "", location.pathname + location.hash);
-    if (marcoSM) { mapa.removeLayer(marcoSM); marcoSM = null; }
+    xmlEsperado = errorEnlace = "";
+    $("i-consentir").checked = false;
+    S = JSON.parse(JSON.stringify(INICIAL)); limpiarEvento("Carga un ShakeMap."); guardar(); aFormulario();
+    if (history.replaceState) history.replaceState(null, "", location.pathname + (location.hash.startsWith("#calculo=") ? "#sitio" : location.hash));
     if (mapa) mapa.setView([S.lat, S.lon], 9);
     render(); dibujarCapa();
   });
@@ -454,17 +689,24 @@
   leerGuardado(); aFormulario();
   if (window.L) crearMapa();
   render();
-  CP.cargar("data/").then(function (k) {
+  CP.cargar("data/", HUELLA).then(function (k) {
     K = k; render(); dibujarCapa();
-    if (window.VALID) window.VALID.contexto({ capas: K, M: M, SH: SH, cargarShakemap: function (id) { return cargarShakemap(id, true); }, sm: function () { return SM; }, S: function () { return S; }, umbral: function () { return S.umbral; } });
-    if (S.modo === "shakemap" && S.evento && new URLSearchParams(location.search).has("evento")) cargarShakemap(S.evento).catch(function () {});
+    if (window.VALID) window.VALID.contexto({ capas: K, M: M, SH: SH, cargarShakemap: descargar, valido: validar, sm: function () { return SM; }, S: function () { return S; }, umbral: function () { return S.umbral; } });
+    if (turno === 0 && !errorEnlace && S.modo === "shakemap") {
+      if (S.evento && (xmlEsperado || new URLSearchParams(location.search).has("evento"))) cargarShakemap(S.evento);
+      else if (xmlEsperado) $("f-sm-estado").textContent = "Carga el XML original. Se verificará su huella antes de calcular.";
+    }
   }).catch(function (e) {
     $("r-res").innerHTML = "<p class='aviso'>No se pudieron cargar las capas: " + esc(e.message || String(e)) + "</p>";
   });
   function desdeHash() {
+    if (location.hash.startsWith("#calculo=")) return;
     var h = location.hash.slice(1);
     if (h && $(h) && $(h).classList.contains("panel")) abrir(h);
   }
-  window.addEventListener("hashchange", desdeHash);
+  window.addEventListener("hashchange", function () {
+    if (location.hash.startsWith("#calculo=")) location.reload();
+    else desdeHash();
+  });
   desdeHash();
 })();

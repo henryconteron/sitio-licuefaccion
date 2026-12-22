@@ -1,12 +1,12 @@
 <!DOCTYPE html><html lang="es"><head>
   <meta charset="utf-8">
+  <meta name="referrer" content="origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Suelo y licuefacción en Ecuador: Vs30 estimado desde la pendiente (Wald y Allen, 2007) y probabilidad de licuefacción con el modelo geoespacial de Zhu et al. (2017) y la versión del USGS, para un sitio o un mapa, con la sacudida de un escenario o de un ShakeMap.">
+  <meta name="description" content="Suelo y licuefacción en Ecuador: Vs30 estimado desde la pendiente (Wald y Allen, 2007) y probabilidad de licuefacción con el modelo geoespacial de Zhu et al. (2017) y una adaptación local de Ground Failure, para un sitio o un mapa, con la sacudida de un escenario o de un ShakeMap.">
   <title>Suelo y licuefacción</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="css/estilo.css?v=20261219d">
+  <link rel="stylesheet" href="css/estilo.css?v=20261221a">
 </head>
 <body>
   <header class="cabecera">
@@ -27,10 +27,15 @@
       <details class="menu-informe">
         <summary>Compartir y datos</summary>
         <div class="menu">
-          <button id="i-enlace" type="button">Copiar enlace con este sitio</button>
-          <button id="i-csv" type="button">Descargar resultados (CSV)</button>
+          <p class="menu-nota">La zona redondea a dos decimales (≈ 1 km). Puede caer en otra celda.</p>
+          <button id="i-enlace" type="button">Copiar zona aproximada</button>
+          <label class="check"><input type="checkbox" id="i-consentir"> Incluir coordenadas exactas, mediciones y parámetros en el enlace de cálculo</label>
+          <button id="i-calculo" type="button">Copiar cálculo completo</button>
+          <p class="menu-nota">Quien reciba el enlace podrá leer esos datos. El navegador puede guardar la URL en el historial. El XML se comparte aparte.</p>
+          <button id="i-csv" type="button">Descargar CSV con sitio, coordenadas y nombre del archivo</button>
+          <label class="check"><input type="checkbox" id="i-guardar" checked> Recordar este sitio en el navegador</label>
+          <p class="menu-nota">Al desmarcar se borra la configuración guardada. Reiniciar recupera los valores de ejemplo.</p>
           <button id="i-borrar" type="button" class="peligro">Volver a los valores iniciales</button>
-          <p class="menu-nota">Los datos se guardan en este navegador.</p>
         </div>
       </details>
     </div>
@@ -59,9 +64,11 @@
             <p class="nota">Toca el mapa o escribe las coordenadas. La malla es de 30″ (unos 0.93 km): el valor es el de la celda, no el de un punto exacto.</p>
             <div class="fila">
               <label class="campo">Nombre <input type="text" id="s-nombre" value="Sitio" maxlength="40"></label>
-              <label class="campo">Longitud (°) <input type="number" id="s-lon" step="0.001" value="-80.455"></label>
-              <label class="campo">Latitud (°) <input type="number" id="s-lat" step="0.001" value="-1.055"></label>
+              <label class="campo">Longitud (°) <input type="number" id="s-lon" min="-180" max="180" step="0.001" value="-80.455"></label>
+              <label class="campo">Latitud (°) <input type="number" id="s-lat" min="-90" max="90" step="0.001" value="-1.055"></label>
             </div>
+            <label class="check"><input id="s-costa" type="checkbox" checked> Si el punto cae en el mar, usar tierra cercana (hasta tres filas y tres columnas).</label>
+            <p class="nota">Mi ubicación usa el GPS con permiso. El mapa solicita teselas de la zona al proveedor elegido. Puedes ocultar el fondo desde el control de capas. En Compartir y datos puedes desactivar el guardado local.</p>
             <div class="cifras" id="s-cifras"></div>
             <div id="s-avisos"></div>
           </div>
@@ -79,15 +86,15 @@
                 <label class="campo">PGV (cm/s) <input type="number" id="f-pgv" min="0" max="400" step="1" value="40"></label>
               </div>
               <label class="check"><input type="checkbox" id="f-pgvest"> Estimar la PGV desde la PGA (Worden et al., 2012)</label>
-              <p class="nota">Puedes sacar la PGA y la PGV de tu <a id="f-escenario" href="https://henryconteron.github.io/escenario-sismico/" target="_blank" rel="noopener">escenario sísmico</a>: el enlace ya lleva este sitio con su Vs30. Usa la mediana. El escenario da PGV solo para fallas corticales; para interfase o intraplaca marca la casilla de arriba.</p>
+              <p class="nota">Este enlace transmite nombre, coordenadas y Vs30 al abrirlo. Puedes sacar la PGA y la PGV de tu <a id="f-escenario" target="_blank" rel="noopener">escenario sísmico</a>: el enlace ya lleva este sitio con su Vs30. Usa la mediana. El escenario da PGV solo para fallas corticales; para interfase o intraplaca marca la casilla de arriba.</p>
             </div>
             <div id="b-shakemap" class="oculto">
               <div class="fila">
-                <label class="campo">Evento del USGS <input type="text" id="f-evento" value="us20005j32" maxlength="30"></label>
+                <label class="campo">Evento del USGS (se consulta el código en línea) <input type="text" id="f-evento" value="us20005j32" maxlength="30"></label>
                 <button class="boton" id="f-cargar" type="button">Cargar ShakeMap</button>
               </div>
               <label class="campo ancho">O un grid.xml descargado del USGS <input type="file" id="f-archivo" accept=".xml,text/xml"></label>
-              <p class="nota" id="f-sm-estado">us20005j32 es el sismo de Pedernales (Mw 7.8, 16 de abril de 2016).</p>
+              <p class="nota" id="f-sm-estado" aria-live="polite">us20005j32 es el sismo de Pedernales (Mw 7.8, 16 de abril de 2016).</p>
             </div>
           </div>
 
@@ -113,11 +120,12 @@
                 </select>
               </label>
               <label class="campo">Vs30 medido (m/s, opcional) <input type="number" id="o-vsmed" min="100" max="2000" step="10" placeholder="vacío = pendiente"></label>
+              <p class="nota">El Vs30 medido solo corresponde a estas coordenadas. Si cambias de sitio, se retira la medición y se vuelve a la estimación por pendiente.</p>
             </div>
             <div class="fila">
               <label class="campo">Modelo del mapa
                 <select id="o-modelo">
-                  <option value="usgs">USGS (Zhu 2017 general modificado)</option>
+                  <option value="usgs">Adaptación local de Ground Failure</option>
                   <option value="general">Zhu et al. 2017 general</option>
                   <option value="costero">Zhu et al. 2017 costero</option>
                 </select>
@@ -129,14 +137,15 @@
                 </select>
               </label>
             </div>
-            <label class="campo ancho">Topes de la versión USGS
+            <label class="campo ancho">Topes de la adaptación local
               <select id="o-topes">
                 <option value="rb20">Lluvia ≤ 1700 mm (Rashidian y Baise, 2020)</option>
-                <option value="oq">Lluvia ≤ 2500 mm y PGV ≤ 150 cm/s (OpenQuake)</option>
+                <option value="oq">GEM 3.24.0 · 1700 mm y 150 cm/s</option>
+                <option value="local2500">Histórico · 2500 mm y 150 cm/s</option>
                 <option value="no">Sin topes</option>
               </select>
             </label>
-            <label class="check"><input type="checkbox" id="o-p5" checked> USGS: excluir pendientes mayores a 5°</label>
+            <label class="check"><input type="checkbox" id="o-p5" checked> Adaptación local · excluir pendientes mayores a 5°</label>
           </details>
         </div>
 
@@ -189,13 +198,12 @@
     <p>Relieve: AWS Terrain Tiles (Tilezen), en tierra derivado de SRTM (NASA/USGS). Costa y países: Natural Earth. Sismos: USGS ShakeMap.</p>
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="js/modelos.js?v=20261219d"></script>
-  <script src="js/capas.js?v=20261219d"></script>
-  <script src="js/shakemap.js?v=20261219d"></script>
-  <script src="js/metodologia.js?v=20261219d"></script>
-  <script src="js/validacion.js?v=20261219d"></script>
-  <script src="js/app.js?v=20261219d"></script>
+  <script src="js/modelos.js?v=20261221a"></script>
+  <script src="js/capas.js?v=20261221a"></script>
+  <script src="js/shakemap.js?v=20261221a"></script>
+  <script src="js/metodologia.js?v=20261221a"></script>
+  <script src="js/validacion.js?v=20261221a"></script>
+  <script src="js/app.js?v=20261221a"></script>
 </body></html>

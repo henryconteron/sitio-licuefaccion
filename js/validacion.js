@@ -8,7 +8,7 @@
   var ctx = null;
   function $(id) { return document.getElementById(id); }
   function f(x, d) { return (x === null || x === undefined || !isFinite(x)) ? "—" : x.toFixed(d); }
-  function pct(x) { if (!isFinite(x)) return "—"; return x < 0.1 ? "< 0.1 %" : (x < 10 ? x.toFixed(1) : x.toFixed(0)) + " %"; }
+  function pct(x) { if (x === null || !isFinite(x)) return "—"; return x < 0.1 ? "< 0.1 %" : (x < 10 ? x.toFixed(1) : x.toFixed(0)) + " %"; }
 
   // Datos de openquake/sep/tests (test_site_params.csv y test_liquefaction.py).
   var OQ = {
@@ -48,13 +48,13 @@
     h += "<tr><td>Extensión areal (ecuación 2)</td><td>a / (1 + b e<sup>−cP</sup>)²; modelo 1: a 42.08, b 62.59, c 11.43 · modelo 2: a 49.15, b 42.40, c 9.165</td><td>Ecuación 2 y tabla 6 del artículo; el texto dice que elevar el denominador al cuadrado mejora el ajuste</td></tr>";
     h += "<tr><td>Distancia al agua</td><td>d<sub>w</sub> = mín(d<sub>r</sub>, d<sub>c</sub>)</td><td>Zhu et al. (2017)</td></tr>";
     h += "<tr><td>Cortes</td><td>P = 0 si PGV &lt; 3 cm/s o Vs30 &gt; 620 m/s</td><td>Zhu et al. (2017)</td></tr>";
-    h += "<tr><td>Versión del USGS</td><td>PGV × 1/(1+e<sup>−2(M−6)</sup>); P = 0 si PGA &lt; 0.1 g; sin cálculo en pendientes &gt; 5°</td><td>Página técnica del producto Ground Failure del USGS; el umbral de PGA viene de Rashidian y Baise (2020)</td></tr>";
+    h += "<tr><td>Adaptación local de Ground Failure</td><td>PGV × 1/(1+e<sup>−2(M−6)</sup>); P = 0 si PGA &lt; 0.1 g; sin cálculo en pendientes &gt; 5°</td><td>Página técnica del producto Ground Failure del USGS; el umbral de PGA viene de Rashidian y Baise (2020)</td></tr>";
     h += "<tr><td>Tope de lluvia (por defecto)</td><td>lluvia ≤ 1700 mm</td><td>Resumen de Rashidian y Baise (2020): por encima de 1700 mm (cuartil superior de la base de datos) el modelo tiende a sobrestimar</td></tr>";
-    h += "<tr><td>Topes alternativos</td><td>lluvia ≤ 2500 mm y PGV ≤ 150 cm/s</td><td>Implementación de OpenQuake, que los atribuye a Allstadt et al. (2022); no pude leer ese artículo para confirmarlos</td></tr>";
+    h += "<tr><td>GEM 3.24.0</td><td>1700 mm efectivos y 150 cm/s</td><td><a href='https://github.com/gem/oq-engine/blob/v3.24.0/openquake/sep/liquefaction/liquefaction.py#L449-L465'>Cadena de topes</a>. La variante histórica de 2500 mm y 150 cm/s se ofrece por separado.</td></tr>";
     h += "</tbody></table></div>";
 
-    h += "<h3>2. Comparación con OpenQuake</h3>";
-    h += "<p>OpenQuake (GEM) trae pruebas con 10 sitios de Cali, Colombia, y los resultados esperados de cada modelo. Aquí se recalculan en tu navegador con el código de esta página (la versión USGS con los topes de OpenQuake, que en estos sitios no actúan):</p>";
+    h += "<h3>2. Verificación numérica con OpenQuake</h3>";
+    h += "<p>OpenQuake (GEM) trae pruebas con 10 sitios de Cali, Colombia, y los resultados esperados de cada modelo. Aquí se recalculan en tu navegador con el código de esta página (la adaptación local con los topes de GEM 3.24.0, que en estos sitios no actúan):</p>";
     var maxd = 0, filas = "";
     OQ.sitios.forEach(function (s, i) {
       var g = M.zhuGeneral({ pgv: OQ.pgv[i], vs30: s[0], dw: s[3], wtd: s[5], precip: s[4] }).P;
@@ -64,7 +64,7 @@
       filas += "<tr><td>" + (i + 1) + "</td><td class='num'>" + OQ.pgv[i] + "</td><td class='num'>" + s[0] + "</td><td class='num'>" + f(g, 4) + " / " + f(OQ.general[i], 4) +
         "</td><td class='num'>" + f(c, 4) + " / " + f(OQ.costero[i], 4) + "</td><td class='num'>" + f(u, 4) + " / " + f(OQ.usgs[i], 4) + "</td></tr>";
     });
-    h += "<div class='tabla'><table><thead><tr><th>Sitio</th><th class='num'>PGV</th><th class='num'>Vs30</th><th class='num'>General aquí / OQ</th><th class='num'>Costero aquí / OQ</th><th class='num'>USGS aquí / OQ</th></tr></thead><tbody>" + filas + "</tbody></table></div>";
+    h += "<div class='tabla'><table><thead><tr><th>Sitio</th><th class='num'>PGV</th><th class='num'>Vs30</th><th class='num'>General aquí / OQ</th><th class='num'>Costero aquí / OQ</th><th class='num'>Local / OQ</th></tr></thead><tbody>" + filas + "</tbody></table></div>";
     h += "<p class='" + (maxd < 1e-6 ? "ok" : "mal") + "'>Diferencia máxima: " + maxd.toExponential(1) + (maxd < 1e-6 ? " (coinciden)." : " (revisar).") + "</p>";
     h += "<p class='nota'>Las pruebas del repositorio (<code>node tests/pruebas.js</code>) comprueban además la extensión areal, los cortes, la tabla de Wald y Allen y las capas.</p>";
     el.innerHTML = h;
@@ -73,7 +73,8 @@
   }
 
   function introPedernales() {
-    return "<p>Prueba con un caso real: el sismo de Pedernales (Mw 7.8) del 16 de abril de 2016. Se carga el ShakeMap del USGS y se comparan tres cosas: la probabilidad en los sitios donde se observó licuefacción (EEFIT, 2018), el área total licuada que estima el producto Ground Failure del USGS con el mismo modelo (" + USGS_HTOT.toLocaleString("es") + " km²), y el Vs30 de las capas contra el que usó el USGS en el ShakeMap.</p>" +
+    return "<p>Contraste observacional de Pedernales, Mw 7.8, 16 de abril de 2016. Cinco manifestaciones documentadas por <a href='https://www.istructe.org/IStructE/media/Public/Resources/report-eefit-mission-muisne-ecuador-20180910.pdf'>EEFIT</a>, tres ubicaciones aproximadas y hemisferios reinterpretados en Manta. Sin negativos representativos no se pueden estimar falsas alarmas ni validar la probabilidad para una parcela.</p>" +
+      "<p>La comparación con <a href='https://earthquake.usgs.gov/product/ground-failure/20005j32/us/1597468507767/info.json'>Ground Failure v1</a> y SVEL es entre modelos. La cifra oficial de 2533,94 km² tampoco es un inventario de campo.</p>" +
       "<p class='nota'>Los sitios y el primer cálculo del área usan la lluvia y el nivel freático que tengas puestos en Sitio y mapa; la tabla del área muestra otras combinaciones. Descarga varios MB.</p>";
   }
 
@@ -82,12 +83,17 @@
   function pedernales() {
     var out = $("val-pedernales");
     if (!ctx) { out.innerHTML = "<p class='aviso'>Las capas todavía se están cargando.</p>"; return; }
+    if (!ctx.valido()) { out.textContent = "Revisa los campos indicados en Sitio y mapa."; return; }
     out.innerHTML = introPedernales() + "<p class='nota'>Cargando el ShakeMap…</p>";
     var sm = ctx.sm();
-    var prom = sm && sm.evento && /20005j32/.test(sm.evento.id || "") ? Promise.resolve(sm) : ctx.cargarShakemap("us20005j32");
-    prom.then(function (g) { out.innerHTML = introPedernales() + analizar(g); }).catch(function (e) {
-      out.innerHTML = introPedernales() + "<p class='aviso'>No se pudo cargar el ShakeMap: " + String(e.message || e) +
-        ". Puedes bajar el grid.xml del evento us20005j32 en la página del USGS, cargarlo en Sitio y mapa (ShakeMap del USGS) y volver a pulsar el botón.</p>";
+    var prom = sm && sm.evento && /^(us)?20005j32$/.test(sm.evento.id || "") ? Promise.resolve(sm) : ctx.cargarShakemap("us20005j32");
+    prom.then(function (g) {
+      if (!ctx.valido()) throw new Error("Revisa las entradas del sitio.");
+      if (!/^(us)?20005j32$/.test(g.evento.id || "")) throw new Error("El archivo no corresponde a Pedernales.");
+      out.innerHTML = introPedernales() + analizar(g);
+    }).catch(function (e) {
+      out.textContent = "No se pudo validar Pedernales. " + (e.message || e) +
+        " Puedes cargar su grid.xml en Sitio y mapa y volver a intentarlo.";
     });
   }
 
@@ -97,22 +103,29 @@
       var vs = M.vs30Pendiente(cel.grad, "activo", S.vsmodo).vs30;
       var a = SH.valor(g, "pga", lon, lat), v = SH.valor(g, "pgv", lon, lat);
       if (a === null) return null;
-      var b = { pgv: v, pga: a, mw: g.evento ? g.evento.mw : 7.8, vs30: vs, precip: S.precip, wtd: S.wtd,
+      var b = { pgv: v, pga: a, mw: g.evento.mw, vs30: vs, precip: S.precip, wtd: S.wtd,
                 dw: Math.min(cel.drio, cel.dcosta), dr: cel.drio, dc: cel.dcosta, pendiente: M.gradosDeGradiente(cel.grad) };
       return { vs: vs, pga: a, pgv: v, svel: SH.valor(g, "svel", lon, lat), u: M.usgs(b, M.opcionesTopes(S.topes, S.p5)), g: M.zhuGeneral(b), c: M.zhuCostero(b) };
     }
-    var h = "<h3>Sitios con licuefacción observada</h3><div class='tabla'><table><thead><tr><th>Sitio</th><th class='num'>PGA (g)</th><th class='num'>PGV (cm/s)</th><th class='num'>Vs30 aquí / USGS</th><th class='num'>P USGS</th><th class='num'>Área USGS</th><th class='num'>P general</th><th class='num'>P costero</th></tr></thead><tbody>";
-    var sobre = { u: 0, g: 0, c: 0 }, nobs = 0;
+    var version = String(g.version || "sin versión").replace(/[^a-zA-Z0-9 ._-]/g, "");
+    var h = "<p class='nota'>ShakeMap us20005j32 · versión " + version + " · Vs30 " + (S.vsmodo === "medio" ? "punto medio" : "interpolado") +
+      " · máscara de 5° " + (S.p5 ? "activa" : "desactivada") + " · lluvia máxima " + (M.TOPES[S.topes].topeLluvia ? M.TOPES[S.topes].topeLluvia + " mm" : "sin límite") +
+      " · PGV máxima " + (M.TOPES[S.topes].topePgv ? M.TOPES[S.topes].topePgv + " cm/s" : "sin límite") + ". Valores de agua y clima uniformes.</p>";
+    h += "<h3>Sitios con licuefacción observada</h3><div class='tabla'><table><thead><tr><th>Sitio</th><th class='num'>PGA (g)</th><th class='num'>PGV (cm/s)</th><th class='num'>Vs30 aquí / USGS</th><th class='num'>P local</th><th class='num'>LSE local</th><th class='num'>P general</th><th class='num'>P costero (exploratorio)</th></tr></thead><tbody>";
+    var sobre = { u: 0, g: 0, c: 0 }, nobs = { u: 0, g: 0, c: 0 };
     OBS.forEach(function (o) {
       var cel = K.puntoTierra(o.lon, o.lat), r = cel ? eval1(cel, o.lon, o.lat) : null;
       if (!r) { h += "<tr><td>" + o.n + "</td><td colspan='7'>fuera del ShakeMap o de las capas</td></tr>"; return; }
-      nobs++;
-      ["u", "g", "c"].forEach(function (k) { if (r[k].P >= um) sobre[k]++; });
+      ["u", "g", "c"].forEach(function (k) {
+        if (r[k].P === null) return;
+        nobs[k]++;
+        if (r[k].P >= um) sobre[k]++;
+      });
       h += "<tr><td>" + o.n + " <span class='nota'>(" + o.q + ")</span><br><span class='nota'>" + o.t + "</span></td><td class='num'>" + f(r.pga, 2) + "</td><td class='num'>" + f(r.pgv, 0) +
         "</td><td class='num'>" + f(r.vs, 0) + " / " + f(r.svel, 0) + "</td><td class='num'>" + f(r.u.P, 2) + "</td><td class='num'>" + pct(r.u.LSE) + "</td><td class='num'>" + f(r.g.P, 2) + "</td><td class='num'>" + f(r.c.P, 2) + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    h += "<p>Con el umbral " + um + ", los sitios observados que pasan el umbral son: USGS " + sobre.u + " de " + nobs + ", general " + sobre.g + " de " + nobs + ", costero " + sobre.c + " de " + nobs + ". Como referencia, la probabilidad más alta que dio el propio USGS para todo este sismo fue 0.45, así que el modelo casi nunca pasa de 0.4 con celdas de 1 km: sirve más para comparar lugares (y por el área licuada esperada) que como un sí o no en un punto.</p>";
+    h += "<p>Con el umbral " + um + ", los sitios observados que pasan el umbral son: adaptación local " + sobre.u + " de " + nobs.u + ", general " + sobre.g + " de " + nobs.g + ", costero " + sobre.c + " de " + nobs.c + ". Se cuentan únicamente los sitios evaluables por cada variante. Un resultado bajo no descarta una manifestación observada.</p>";
 
     // Área total y Vs30 en las celdas de Ecuador dentro del ShakeMap.
     var m = K.meta, n = m.nc * m.nr, area0 = Math.pow(m.d * 111.195, 2), C = [];
@@ -124,26 +137,30 @@
       if (a === null) continue;
       var gr = K.grad(K.pend[i]);
       C.push({ a: a, v: SH.valor(g, "pgv", lon, lat), sv: SH.valor(g, "svel", lon, lat), g: gr, pd: M.gradosDeGradiente(gr),
-               dr: K.drio[i] / 10, dc: K.dcosta[i] / 10, ac: area0 * Math.cos(lat * Math.PI / 180) / 100 });
+               dr: K.drio[i] / 10, dc: K.dcosta[i] / 10, ac: area0 * Math.cos(lat * Math.PI / 180) });
     }
-    var mw = g.evento ? g.evento.mw : 7.8, opc = M.opcionesTopes(S.topes, S.p5);
+    var mw = g.evento.mw, opc = M.opcionesTopes(S.topes, S.p5);
     function htot(precip, wtd, modo) {
       var H = { u: 0, g: 0, c: 0 };
       C.forEach(function (x) {
         if (x.a < 0.1) return;
         var b = { pgv: x.v, pga: x.a, mw: mw, vs30: M.vs30Pendiente(x.g, "activo", modo).vs30, precip: precip, wtd: wtd,
                   dw: Math.min(x.dr, x.dc), dr: x.dr, dc: x.dc, pendiente: x.pd };
-        H.u += M.usgs(b, opc).LSE * x.ac; H.g += M.zhuGeneral(b).LSE * x.ac; H.c += M.zhuCostero(b).LSE * x.ac;
+        H.u += M.aporteArea(M.usgs(b, opc), x.a, x.ac);
+        H.g += M.aporteArea(M.zhuGeneral(b), x.a, x.ac);
+        H.c += M.aporteArea(M.zhuCostero(b), x.a, x.ac);
       });
       return H;
     }
     function km(x) { return Math.round(x).toLocaleString("es"); }
     var H = htot(S.precip, S.wtd, S.vsmodo);
     h += "<h3>Área total licuada en Ecuador</h3>";
-    h += "<p>Suma de la extensión areal por el área de cada celda con PGA ≥ 0.1 g (el mismo criterio del USGS), con lluvia " + S.precip + " mm y nivel freático " + S.wtd + " m: <b>USGS " + km(H.u) + " km²</b>, general " + km(H.g) + " km², costero " + km(H.c) + " km². " +
+    h += "<p>Cobertura de ShakeMap en Ecuador · " + C.length + " celdas. Para el agregado local se usan " +
+      C.filter(function (x) { return x.a >= 0.1 && (!S.p5 || x.pd <= 5); }).length + " celdas tras los filtros.</p>";
+    h += "<p>Suma de la extensión areal por el área de cada celda con PGA ≥ 0.1 g (el mismo criterio del USGS), con lluvia " + S.precip + " mm y nivel freático " + S.wtd + " m: adaptación local del <b>USGS " + km(H.u) + " km²</b>, general " + km(H.g) + " km², costero " + km(H.c) + " km². " +
       "El producto Ground Failure del USGS da " + km(USGS_HTOT) + " km² para este sismo (Zhu et al. 2017 general; alerta roja por encima de 1 000 km²).</p>";
     var LL = [500, 1000, 1500, 1700], WT = [1, 3, 10];
-    h += "<p>El resultado depende mucho de la lluvia y del nivel freático, que aquí son un solo valor para todo el mapa. Área total con la versión USGS (km²):</p>";
+    h += "<p>El resultado depende mucho de la lluvia y del nivel freático, que aquí son un solo valor para todo el mapa. Área total con la adaptación local (km²):</p>";
     h += "<div class='tabla'><table><thead><tr><th>Lluvia / nivel freático</th>" + WT.map(function (w) { return "<th class='num'>" + w + " m</th>"; }).join("") + "</tr></thead><tbody>";
     var vals = [];
     LL.forEach(function (p) {
@@ -153,7 +170,7 @@
     var vmin = Math.min.apply(null, vals), vmax = Math.max.apply(null, vals);
     h += "<p class='nota'>Según la lluvia y el nivel freático, el área total va de " + km(vmin) + " a " + km(vmax) + " km²; el valor del USGS (" + km(USGS_HTOT) + " km²) " +
       (USGS_HTOT >= vmin && USGS_HTOT <= vmax ? "cae dentro de ese rango." : "queda fuera de ese rango.") +
-      " No se puede ajustar mejor sin las mismas capas: el USGS usa lluvia de WorldClim y nivel freático de Fan et al. (2013) celda por celda, sus propias capas de ríos y costa, una malla de 500 m y también la parte de Colombia. Para el resultado de un sitio, usa la lluvia y el nivel freático reales de ese lugar.</p>";
+      " Las coberturas y resoluciones difieren. El USGS usa lluvia de WorldClim y nivel freático de Fan et al. (2013) celda por celda, sus propias capas de ríos y costa, una malla de 500 m y también la parte de Colombia. Para el resultado de un sitio, usa la lluvia y el nivel freático reales de ese lugar.</p>";
 
     // Vs30: las dos formas de leer la tabla contra el del ShakeMap.
     function compara(modo) {
