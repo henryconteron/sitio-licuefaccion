@@ -23,4 +23,6 @@ jobs:
           node tests/pruebas.js
           node --test tests/hito1.js tests/hito2.js tests/shakemap35.js
       - name: Página completa en Chrome
-        run: node tests/pagina.mjs
+        run: |
+          node tests/version.cjs
+          node tests/pagina.mjs

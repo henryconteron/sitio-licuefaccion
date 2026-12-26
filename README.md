@@ -4,6 +4,12 @@ Herramienta web para estimar, en cualquier sitio de Ecuador continental, el Vs30
 
 Página: https://henryconteron.github.io/sitio-licuefaccion/
 
+## Fichas e informe
+
+El inicio tiene seis fichas: el lugar, el suelo, el agua, la sacudida, si se licúa y la zona. Cada una hace una pregunta y responde al momento, con un dibujo que sale del cálculo. Empieza con valores de partida; el informe dice cuáles no cambiaste. **Más detalle** abre la misma parte en las secciones completas, que siguen el mismo orden y colores, y **Menos detalle** regresa.
+
+El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como texto. El nombre del estudio, el sitio, el autor y las notas se guardan en el navegador y no van en los enlaces.
+
 ## Qué hace
 
 - **Vs30 desde la pendiente** con los rangos de Wald y Allen (2007) para regiones tectónicamente activas, sobre una malla de 30″ (≈ 0.93 km) de todo Ecuador continental, la misma resolución del artículo. Si tienes un Vs30 medido, lo usa en su lugar hasta que cambies las coordenadas.
@@ -33,7 +39,7 @@ Se requieren LON y LAT en `dd`, PGA en `%g`, `pctg` o `g`, PGV en `cm/s` o `cms`
 
 Con la exclusión de pendientes activa, la adaptación local deja sin calcular P y LSE si la pendiente supera 5°. La tabla muestra guiones, el CSV conserva el motivo y el área total omite esa celda. Cuando sí se evalúa y un corte asigna P = 0, la ecuación de extensión conserva su valor en cero. La suma regional solo considera PGA ≥ 0,1 g.
 
-Las pestañas **Validación** y **Metodología** tienen las ecuaciones, los coeficientes con su fuente, las referencias con DOI y los límites.
+**Cómo se calcula** tiene las ecuaciones, los coeficientes con su fuente, las referencias con DOI y los límites.
 
 ## Verificación
 
@@ -55,7 +61,7 @@ El primer comando ejecuta 114 comprobaciones (Node 18 o más nuevo).
 - Los 10 sitios de prueba de OpenQuake (GEM) para los modelos costero, general y USGS: probabilidad y extensión areal coinciden con diferencia máxima de 4 × 10⁻⁸.
 - Cortes de los modelos (PGV < 3 cm/s, Vs30 > 620 m/s, PGA < 0.1 g, pendiente > 5°), topes de lluvia (1700 mm de Rashidian y Baise, 2020, o 1700 mm y 150 cm/s efectivos de GEM 3.24.0), monotonía, conversión PGA→PGV y lectura de las capas en lugares conocidos.
 
-La pestaña Validación repite la comparación con OpenQuake en el navegador y, con el ShakeMap del sismo de Pedernales (2016), compara con los sitios donde se observó licuefacción (EEFIT, 2018), con el área total que estimó el USGS (2 534 km²) para varias combinaciones de lluvia y nivel freático, y con el Vs30 que usó el ShakeMap (con el punto medio y con la interpolación dentro de cada rango).
+La validación, al final de Cómo se calcula, repite la comparación con OpenQuake en el navegador y, con el ShakeMap del sismo de Pedernales (2016), compara con los sitios donde se observó licuefacción (EEFIT, 2018), con el área total que estimó el USGS (2 534 km²) para varias combinaciones de lluvia y nivel freático, y con el Vs30 que usó el ShakeMap (con el punto medio y con la interpolación dentro de cada rango).
 
 ## Límites
 
@@ -98,12 +104,15 @@ js/modelos.js         Wald y Allen, Zhu et al., adaptación local, Worden
 js/capas.js           lectura de las capas
 js/shakemap.js        lectura del grid.xml del USGS
 js/app.js             interfaz y mapa
-js/validacion.js      pestaña de validación
-js/metodologia.js     pestaña de metodología
+js/fichas.js          preguntas, dibujos e informe
+js/marco.js           inicio, fichas e informe: piezas comunes con mis otras herramientas
+js/validacion.js      validación, dentro de Cómo se calcula
+js/metodologia.js     metodología
 data/                 capas precalculadas
 scripts/precalc.py    cómo se generan las capas
 vendor/katex/         KaTeX para las ecuaciones (MIT)
 tests/pruebas.js      pruebas
+vendor/letras/        Fredoka y Nunito Sans (SIL OFL 1.1)
 ```
 
 ## Datos y licencias
@@ -114,7 +123,8 @@ tests/pruebas.js      pruebas
 - ShakeMap del USGS se descarga para el evento elegido o se lee del archivo local.
 - Insumos de [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) según [atribuciones de Tilezen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) y [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
 - Leaflet 1.9.4 (BSD-2) va incluido en `vendor/leaflet`. El navegador solicita teselas según la zona visible a [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) o [Esri](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer). La opción sin fondo evita nuevas peticiones de base una vez seleccionada. OpenStreetMap se carga inicialmente. La consulta de eventos transmite el código al USGS y el enlace de escenario incluye nombre, coordenadas y Vs30. La ubicación del GPS solo se solicita con el botón correspondiente. Desactivar el guardado borra la configuración local y mantiene la preferencia. El reinicio no borra el historial del navegador.
+- Las letras Fredoka y Nunito Sans van en `vendor/letras/` con su licencia SIL OFL 1.1.
 
 ## Citar y cambios
 
-Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las pestañas (necesita Node 22, sin instalar nada más).
+Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre pestañas, fichas e informe. Los `.js` y `.css` se piden con `?v=` y una huella de su contenido: después de cambiarlos, `node tests/version.cjs --poner` (necesita Node 22, sin instalar nada más).

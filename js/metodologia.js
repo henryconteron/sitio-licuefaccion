@@ -68,7 +68,7 @@
     "<h3>5. Límites</h3>",
     "<ul>",
     "<li>Es una evaluación regional de primer nivel con celdas de 1 km. No ve un relleno, un estrato de arena o un nivel freático local: eso solo lo dan los ensayos (SPT, CPT, " + i("V_S") + " medido) y los métodos de sitio como el de Boulanger e Idriss.</li>",
-    "<li>El modelo no se ajustó con sismos de Ecuador ni de subducción sudamericana; la pestaña de validación lo compara con lo observado en 2016.</li>",
+    "<li>El modelo no se ajustó con sismos de Ecuador ni de subducción sudamericana; la validación, más abajo, lo compara con lo observado en 2016.</li>",
     "<li>Los resultados dependen del ShakeMap o del escenario que uses: la sacudida tiene su propia incertidumbre (un factor de 2 en la PGV es normal).</li>",
     "<li>Las capas cubren Ecuador continental (81.2° a 75.0° O, 5.2° S a 1.6° N); Galápagos no está incluido.</li>",
     "</ul>",
