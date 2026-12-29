@@ -122,6 +122,21 @@ async function revisar(nombre, ancho, alto, movil) {
     if ((await evaluar("Marco.config().datos.map((k) => Marco.config().fichas[k].estado().hay).join()")) !== antes) fallos.push(nombre + ": la segunda visita no recupera los datos");
     if (!(await evaluar("document.querySelectorAll('.ficha').length"))) fallos.push(nombre + ": la segunda visita sale sin fichas");
   }
+  // Un cálculo compartido se conserva al cambiar el ancla de la dirección, y «atrás» devuelve al sitio propio.
+  if (nombre === "escritorio") {
+    const listo = async () => { for (let i = 0; i < 100 && !(await evaluar("!!(document.readyState === 'complete' && window.Suelo && Suelo.capas())")); i++) await pausa(100); await pausa(300); };
+    const donde = () => evaluar("Suelo.estado().nombre + ' ' + Suelo.estado().pga");
+    await listo();
+    await evaluar("Suelo.lugar(-78.4678, -0.1807, 'Propio'), Suelo.cambiar('sacudida', (s) => { s.pga = 0.21; }), document.getElementById('i-guardar').checked"); await pausa(300);
+    const enlace = await evaluar(`(async () => { let u = ""; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (v) => { u = v; } } });
+      document.getElementById("i-consentir").checked = true; document.getElementById("i-calculo").click(); await new Promise((x) => setTimeout(x, 200)); return u; })()`);
+    await evaluar("Suelo.cambiar('sacudida', (s) => { s.pga = 0.34; })"); await pausa(300);
+    const pasos = [await donde()];
+    await evaluar(`location.href = ${JSON.stringify(enlace)}, 1`); await pausa(1200); await listo(); pasos.push(await donde());
+    await evaluar("location.hash = '#ficha-agua', 1"); await pausa(800); await listo(); pasos.push(await donde());
+    await evaluar("history.go(-2), 1"); await pausa(1200); await listo(); pasos.push(await donde());
+    if (pasos.join("|") !== "Propio 0.34|Sitio compartido 0.21|Sitio compartido 0.21|Propio 0.34") fallos.push("el historial mezcla el cálculo compartido con el propio: " + pasos.join("|"));
+  }
   oyentes.splice(oyentes.indexOf(oir), 1);
   await pedir("Target.closeTarget", { targetId });
 }

@@ -11,11 +11,22 @@
   function hay() { return Object.keys(S().puesto).length > 0; }
   function ej() { return S().ej ? true : hay() ? false : "Valores de partida"; }
   function t() { var x = B.sitio(); return x && !x.fuera ? x : null; }
-  function sa() { var x = B.sacudida(); return x && !x.fuera ? x : null; }
+  function sa() { if (!B.valido()) return null; var x = B.sacudida(); return x && !x.fuera ? x : null; }
   function r() { var a = t(), b = sa(); return a && b ? B.evaluar(a, b) : null; }
   function porque() { if (B.error()) return B.error(); if (!B.capas()) return "Cargando el terreno…"; if (!B.valido()) return "Hay un dato fuera de rango"; if (!t()) return "Fuera del Ecuador continental"; return S().modo === "shakemap" ? B.evento() ? "Fuera del ShakeMap" : "Falta el ShakeMap" : ""; }
+  function intervalo(wa) {
+    if (!wa.min) return "menos de 180 m/s";
+    return isFinite(wa.max) ? wa.min + " a " + wa.max + " m/s" : "760 m/s o más";
+  }
   function km(x) { return x < 0.1 ? "menos de 0.1" : sig(x); }
-  function P(x) { return x === null || !isFinite(x) ? "—" : x < 0.005 ? "0 %" : x > 0.995 ? "más de 99 %" : Math.round(100 * x) + " %"; }
+  function P(x) {
+    if (x === null || !isFinite(x)) return "—";
+    if (x > 0 && x < 0.005) return "menos de 0.5 %";
+    if (x >= 0.995 && x < 1) return "más de 99 %";
+    var pct = Math.round(100 * x);
+    if (x < S().umbral && pct === Math.round(100 * S().umbral)) return "menos de " + pct + " %";
+    return pct + " %";
+  }
   function intensidad(g) { return ["I", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][Math.max(1, Math.min(10, Math.round(MOD.mmiDePga(g))))]; }
 
   // ---------------------------------------------------------------- dibujos
@@ -26,7 +37,7 @@
     var K = B.capas(), u = o.letra, s = S(); if (!K) return D.svg(o, D.rect(0, 0, o.w, o.h, "#cfe9f7") + (o.sinTexto ? "" : D.letra(o.w / 2, o.h / 2, u * 1.1, "Cargando el terreno…")), "Mapa");
     var m = K.meta, lo0 = m.lon0, la1 = m.lat1, an = m.nc * m.d, al = m.nr * m.d, c = [lo0 + an / 2, la1 - al / 2]; if (q.zona) { c = [s.lon, s.lat]; an = al = 2 * q.zona; }
     var k = q.zona ? Math.max(o.w, o.h) / an : o.sinTexto ? Math.max(o.w / (an * 0.92), o.h / al) : Math.min(o.w / an, o.h / al), nx = Math.round(Math.min(420, o.w * 0.8)), ny = Math.round(nx * o.h / o.w), W = o.w / k, H = o.h / k, x0 = c[0] - W / 2, y1 = c[1] + H / 2, a = q.capa === "P" ? sa() : null, ev = S().modo === "shakemap";
-    var clave = JSON.stringify([q.capa, nx, ny, x0, y1, W, q.capa === "P" ? [a && !ev ? [a.pga, a.pgv, a.mw] : ev && B.evento() ? B.identidad(B.evento()) : 0, s.precip, s.wtd, s.modelo, s.topes, s.p5, s.vsmodo] : 0]), im = memo[q.capa + nx];
+    var clave = JSON.stringify([q.capa, nx, ny, x0, y1, W, q.capa === "P" ? [a && !ev ? [a.pga, a.pgv, a.mw] : ev && B.evento() ? B.evento().turno : 0, s.precip, s.wtd, s.modelo, s.topes, s.p5, s.vsmodo] : 0]), im = memo[q.capa + nx];
     if (!im || im.c !== clave) {
       var cv = document.createElement("canvas"); cv.width = nx; cv.height = ny; var x = cv.getContext("2d"), d = x.createImageData(nx, ny), i, j;
       for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) { var n = K.indice(x0 + (i + 0.5) / nx * W, y1 - (j + 0.5) / ny * H), z = color(K, n, q.capa, x0 + (i + 0.5) / nx * W, y1 - (j + 0.5) / ny * H, a, ev), p = 4 * (j * nx + i); d.data[p] = z[0]; d.data[p + 1] = z[1]; d.data[p + 2] = z[2]; d.data[p + 3] = 255; }
@@ -42,7 +53,7 @@
   function color(K, n, capa, lon, lat, a, ev) {
     if (n < 0) return lon > -78.5 ? OTRO : MAR; if (K.region[n] === 0) return MAR; var e = K.elev[n]; if (K.region[n] === 2) return OTRO;
     if (capa === "tierra") { var f = Math.max(0, Math.min(1, e / 2600)), p = f < 0.8 ? BAJO : ALTO, q = f < 0.8 ? ALTO : CIMA, h = f < 0.8 ? f / 0.8 : (f - 0.8) / 0.2; return [0, 1, 2].map(function (i) { return p[i] + (q[i] - p[i]) * h; }); }
-    if (ev) a = B.sacudidaEn(lon, lat); if (!a || a.fuera) return NADA; var s = S(), g = K.grad(K.pend[n]), dr = K.drio[n] / 10, dc = K.dcosta[n] / 10, b = { pgv: a.pgv, pga: a.pga, mw: a.mw, vs30: MOD.vs30Pendiente(g, "activo", s.vsmodo).vs30, precip: s.precip, wtd: s.wtd, dw: Math.min(dr, dc), dr: dr, dc: dc, pendiente: MOD.gradosDeGradiente(g) };
+    if (ev) { var centro = K.celda(n); a = B.sacudidaEn(centro.lon, centro.lat); } if (!a || a.fuera) return NADA; var s = S(), g = K.grad(K.pend[n]), dr = K.drio[n] / 10, dc = K.dcosta[n] / 10, b = { pgv: a.pgv, pga: a.pga, mw: a.mw, vs30: MOD.vs30Pendiente(g, "activo", s.vsmodo).vs30, precip: s.precip, wtd: s.wtd, dw: Math.min(dr, dc), dr: dr, dc: dc, pendiente: MOD.gradosDeGradiente(g) };
     var z = s.modelo === "usgs" ? MOD.usgs(b, MOD.opcionesTopes(s.topes, s.p5)) : s.modelo === "general" ? MOD.zhuGeneral(b) : MOD.zhuCostero(b); if (z.P === null) return NADA; var i = 0; while (i < CORTES.length && z.P >= CORTES[i]) i++; return TP[i];
   }
   function leyenda() { return "<div class='inf-leyenda'>" + TONOS.map(function (c, i) { return "<span><i style='background:" + c + "'></i>" + (i ? (i === CORTES.length ? "más de " : "") + Math.round(100 * CORTES[i - 1]) + " %" : "menos de 5 %") + "</span>"; }).join("") + "<span><i style='background:#d6d1dd'></i>no se calcula</span></div>"; }
@@ -89,7 +100,7 @@
     return D.svg(o, g, q.P === null ? "El modelo no se aplica aquí" : "Suelo con probabilidad de licuefacción de " + P(q.P));
   }
   function vacia(o) { return D.svg(o, D.rect(0, 0, o.w, o.h, "#e9e6ee") + (o.sinTexto ? "" : D.letra(o.w / 2, o.h / 2, o.letra * 1.1, porque() || "Sin datos")), porque()); }
-  function clasifica(z) { return z.P === null ? "" : z.corte ? B.CORTES[z.corte] : z.P >= S().umbral ? "Pasa el umbral de " + Math.round(100 * S().umbral) + " % que se usa para decir que sí." : "No llega al umbral de " + Math.round(100 * S().umbral) + " % que se usa para decir que sí."; }
+  function clasifica(z) { return z.P === null ? "" : z.corte ? B.CORTES[z.corte] : z.P >= S().umbral ? "Pasa el umbral de " + Math.round(100 * S().umbral) + " % del modelo regional." : "No llega al umbral de " + Math.round(100 * S().umbral) + " % del modelo regional."; }
   function modelo() { return { usgs: "Ground Failure, adaptado aquí", general: "Zhu et al. (2017), general", costero: "Zhu et al. (2017), costero" }[S().modelo]; }
 
   var F = {
@@ -99,26 +110,26 @@
       estado: function () { return { hay: !!S().puesto.lugar, texto: S().nombre, falta: "De partida" }; },
       datos: function () { var s = S(), c = CIUDADES.filter(function (z) { return Math.abs(z[1] - s.lon) < 1e-6 && Math.abs(z[2] - s.lat) < 1e-6; })[0]; return M.et("Toca el mapa, o elige una ciudad.") + M.chips("ciudad", CIUDADES.map(function (z) { return [z[0], z[0]]; }), c ? c[0] : "") + M.accion("gps", "Usar mi ubicación") + M.texto("nombre", "Nombre", s.nombre, "Por ejemplo, Mi terreno") + M.dos(M.campo("lat", "Latitud", s.lat, "°"), M.campo("lon", "Longitud", s.lon, "°")); },
       escena: function (o) { return mapa(o, { capa: "tierra" }); }, ejemplo: ej, ejArriba: "der",
-      resultado: function () { var x = t(), s = S(); if (!x) return { tit: "El lugar", vacio: porque() || "Sin datos", nota: B.capas() && B.valido() ? "Las capas cubren el Ecuador continental, sin Galápagos." : "" }; return { tit: esc(s.nombre) + " está a", valor: String(x.celda.elev), u: "m", nota: "Sobre el mar, con " + sig(x.pend) + "° de pendiente. El río más cercano está a " + (x.drMas ? "más de " : "") + km(x.dr) + " km y la costa, a " + km(x.dc) + " km.", aviso: x.celda.sustituida ? "El punto cae en el mar: se usa la tierra más cercana." : x.celda.region === 2 ? "Está fuera de Ecuador." : hay() ? "" : "Es un lugar de partida. Pon el tuyo." }; },
+      resultado: function () { var x = t(), s = S(); if (!x) return { tit: "El lugar", vacio: porque() || "Sin datos", nota: B.capas() && B.valido() ? "Las capas cubren el Ecuador continental, sin Galápagos." : "" }; return { tit: esc(s.nombre) + " está a", valor: String(x.celda.elev), u: "m", nota: "Sobre el mar, con " + sig(x.pend) + "° de pendiente. El río más cercano está a " + (x.drMas ? "más de " : "") + km(x.dr) + " km y la costa, a " + km(x.dc) + " km.", aviso: x.celda.sustituida ? "El punto cae en el mar. Se usa una celda de tierra a " + sig(x.celda.distanciaKm) + " km." : x.celda.region === 2 ? "Está fuera de Ecuador." : hay() ? "" : "Es un lugar de partida. Pon el tuyo." }; },
       toque: function (x, y) { if (!vista) return; var lon = +(vista.x0 + x / vista.k).toFixed(4), lat = +(vista.y1 - y / vista.k).toFixed(4); B.lugar(lon, lat); },
-      acciones: { ciudad: function (n) { var c = CIUDADES.filter(function (z) { return z[0] === n; })[0]; B.lugar(c[1], c[2], n); }, gps: function () { B.gps(); return "Buscando tu ubicación…"; }, nombre: function (v) { B.cambiar("lugar", function (s) { s.nombre = v.trim().slice(0, 40) || "Sitio"; }); }, lat: function (v) { return pos("lat", v, -90, 90); }, lon: function (v) { return pos("lon", v, -180, 180); } },
+      acciones: { ciudad: function (n) { var c = CIUDADES.filter(function (z) { return z[0] === n; })[0]; B.lugar(c[1], c[2], n); }, gps: function () { B.gps(); return "Buscando tu ubicación…"; }, nombre: function (v) { B.cambiar("nombre", function (s) { s.nombre = v.trim().slice(0, 40) || "Sitio"; }); }, lat: function (v) { return pos("lat", v, -90, 90); }, lon: function (v) { return pos("lon", v, -180, 180); } },
       arte: function (o) { return mapa(o, { capa: "tierra" }); }
     },
     suelo: {
       nombre: "El suelo", da: "Qué tan firme es", panel: "suelo", banda: "Vs30 desde la pendiente o medido, y clase de sitio.",
       pregunta: function () { return "¿Qué tan firme es el suelo?"; },
-      estado: function () { var x = t(); return { hay: !!(S().puesto.vs && S().vsmed), parcial: !!(S().puesto.lugar && x), texto: x ? Math.round(x.vs30) + " m/s, " + (x.medido ? "medido" : "estimado") : "", falta: "Estimado" }; },
+      estado: function () { var x = t(); return { hay: !!(S().puesto.vs && S().vsmed), parcial: !!(S().puesto.lugar && x), texto: x ? B.medida(x.vs30, 620, 0) + " m/s, " + (x.medido ? "medido" : "estimado") : "", falta: "Estimado" }; },
       datos: function () { var s = S(), x = t(); return M.et("Si mediste el Vs30 en este lugar, escríbelo.") + M.control("vs") + (s.vsmed ? M.accion("quitar", "Usar el estimado por la pendiente") : M.pista("Si no, se estima con la pendiente del terreno.")) + (x && !x.medido ? "<div class='f-lista'><div class='f-dato'><b>" + sig(x.pend) + "°</b><span>pendiente</span></div><div class='f-dato'><b>Clase " + x.wa.clase + "</b><span>NEHRP</span></div></div>" : ""); },
       escena: function (o) { var x = t(); return x ? columna(o, x.vs30) : vacia(o); }, ejemplo: function () { return S().puesto.vs ? false : ej(); }, ejArriba: true,
-      resultado: function () { var x = t(); if (!x) return { tit: "El suelo", vacio: porque() }; return { tit: "Las ondas viajan a", valor: String(Math.round(x.vs30)), u: "m/s", nota: "Es el Vs30, el promedio de los primeros 30 m. " + (x.vs30 < 360 ? "Es un suelo blando a medio." : x.vs30 < 620 ? "Es un suelo firme." : "Es casi roca: aquí los modelos no esperan licuefacción."), aviso: x.medido ? "" : "Estimado por la pendiente: puede ir de " + (x.wa.min || "menos de 180") + " a " + (isFinite(x.wa.max) ? x.wa.max : "más de 760") + " m/s." }; },
-      acciones: { quitar: function () { B.cambiar("vs", function (s) { s.vsmed = null; }); delete S().puesto.vs; } },
+      resultado: function () { var x = t(); if (!x) return { tit: "El suelo", vacio: porque() }; return { tit: "Las ondas viajan a", valor: String(B.medida(x.vs30, 620, 0)), u: "m/s", nota: "Es el Vs30, el promedio de los primeros 30 m. " + (x.vs30 < 360 ? "Es un suelo blando a medio." : x.vs30 <= 620 ? "Es un suelo firme." : "Por encima de 620 m/s los modelos asignan probabilidad cero."), aviso: x.medido ? "" : "Intervalo de la tabla por pendiente, " + intervalo(x.wa) + "." }; },
+      acciones: { quitar: function () { B.cambiar(null, function (s) { s.vsmed = null; delete s.puesto.vs; }); } },
       arte: function (o) { return columna(o, 200); }
     },
     agua: {
       nombre: "El agua", da: "Si el suelo está lleno de agua", panel: "agua", banda: "Lluvia, nivel freático y distancias al agua.",
       pregunta: function () { return "¿Cuánta agua hay?"; },
       estado: function () { var p = S().puesto; return { hay: !!(p.lluvia || p.freatico || p.agua), texto: "Agua a " + sig(S().wtd) + " m", falta: "De partida" }; },
-      datos: function () { var x = t(); return M.control("wtd") + M.control("precip") + (x ? "<div>" + M.et("Distancias, de las capas. Corrígelas si conoces mejor el lugar.") + M.dos(M.campo("dr", "Al río", +x.dr.toFixed(1), "km"), M.campo("dc", "A la costa", +x.dc.toFixed(1), "km")) + "</div>" : ""); },
+      datos: function () { var x = t(); return M.control("wtd") + M.control("precip") + M.pista("Escribe los miles sin separador. Aquí 1.200 equivale a 1,2 mm. Para mil doscientos escribe 1200.") + (x ? "<div>" + M.et("Distancias, de las capas. Corrígelas si conoces mejor el lugar.") + M.dos(M.campo("dr", "Al río", +x.dr.toFixed(1), "km"), M.campo("dc", "A la costa", +x.dc.toFixed(1), "km")) + "</div>" : ""); },
       escena: function (o) { var x = t(), s = S(); return corteAgua(o, { wtd: s.wtd, lluvia: s.precip, rot: x ? (x.dr <= x.dc ? "río a " : "mar a ") + km(x.dw) + " km" : "" }); }, ejemplo: ej, ejArriba: true,
       resultado: function () { var s = S(), p = s.puesto; return { tit: "El agua está a", valor: sig(s.wtd), u: "m", nota: "De hondura. " + (s.wtd <= 3 ? "Muy cerca de la superficie: ayuda a que el suelo se licúe." : s.wtd <= 10 ? "A media hondura." : "Honda: es menos probable que se licúe.") + " Llueven " + sig(s.precip) + " mm al año.", aviso: p.freatico && p.lluvia ? "" : "No pusiste " + M.unir([].concat(p.freatico ? [] : ["el nivel del agua"], p.lluvia ? [] : ["la lluvia"])).replace(/ y /, " ni ") + ": es un valor de partida." }; },
       acciones: { dr: function (v) { return dist("dr", v, 100); }, dc: function (v) { return dist("dc", v, 1000); } },
@@ -127,15 +138,15 @@
     sacudida: {
       nombre: "La sacudida", da: "Qué tan fuerte se mueve", panel: "sacudida", banda: "Magnitud, PGA y PGV en el sitio, o ShakeMap del USGS.",
       pregunta: function () { return "¿Qué tan fuerte sacude?"; },
-      estado: function () { var a = sa(); return { hay: !!(S().puesto.sacudida && a), texto: a ? "Mw " + a.mw.toFixed(1) + ", " + sig(a.pga, 2) + " g" : "", falta: "De partida" }; },
+      estado: function () { var a = sa(); return { hay: !!(S().puesto.sacudida && a), texto: a ? "Mw " + a.mw.toFixed(1) + ", " + B.medida(a.pga, 0.1, 3) + " g" : "", falta: "De partida" }; },
       datos: function () {
         var s = S(), m = s.modo === "manual", g = B.evento();
-        return M.chips("modo", [["manual", "Un sismo supuesto"], ["shakemap", "Uno que ya pasó"]], s.modo, "Qué sismo") + (m ? M.control("mw") + M.control("pga") + (s.pgvest ? "" : M.control("pgv")) + M.chips("est", [["no", "Conozco la PGV"], ["si", "Estimarla de la PGA"]], s.pgvest ? "si" : "no", "Velocidad (PGV)") + M.pista("Si no conoces estos valores, sácalos de tu <a href='" + esc(B.escenario()) + "' target='_blank' rel='noopener'>escenario sísmico</a>. El enlace lleva las coordenadas.") :
+        return M.chips("modo", [["manual", "Un sismo supuesto"], ["shakemap", "Uno que ya pasó"]], s.modo, "Qué sismo") + (m ? M.control("mw") + M.control("pga") + (s.pgvest ? "" : M.control("pgv")) + M.chips("est", [["no", "Conozco la PGV"], ["si", "Estimarla de la PGA"]], s.pgvest ? "si" : "no", "Velocidad (PGV)") + M.pista("Si no conoces estos valores, sácalos de tu <a href='" + esc(B.escenario()) + "' target='_blank' rel='noopener'>escenario sísmico</a>. " + B.avisoEscenario()) :
           M.texto("evento", "Código del sismo en el USGS", s.evento, "us20005j32") + M.accion("cargar", g ? "Volver a cargar" : "Traer el ShakeMap") + "<button type='button' class='f-hacer' data-archivo='f-archivo'>Abrir un grid.xml</button>" + M.pista(esc(B.avisoEvento())));
       },
       escena: function (o) { var a = sa(); return a ? registro(o, a) : vacia(o); }, ejemplo: function () { return S().puesto.sacudida && !S().ej ? false : ej(); }, ejArriba: true,
-      resultado: function () { var a = sa(); if (!a) return { tit: "La sacudida", vacio: porque(), nota: S().modo === "shakemap" ? "El ShakeMap dice cuánto se movió cada lugar en un sismo real." : "" }; return { tit: "El suelo se sacude con", valor: sig(a.pga, 2), u: "g", nota: "Intensidad " + intensidad(a.pga) + ", aproximadamente. La velocidad del suelo llega a " + sig(a.pgv, 2) + " cm/s" + (a.estimada ? ", estimada de la PGA" : "") + ".", aviso: S().puesto.sacudida ? a.pga < 0.1 ? "Con menos de 0.1 g no se espera licuefacción." : "" : "Es una sacudida de partida." }; },
-      acciones: { modo: function (m) { B.modo(m); }, est: function (v) { B.cambiar("sacudida", function (s) { s.pgvest = v === "si"; if (v === "si") return; s.pgv = +MOD.pgvDePga(s.pga).toPrecision(2); }); }, evento: function (v) { S().evento = v.trim(); }, cargar: function () { if (!S().evento) return "Escribe el código del sismo."; B.cargar(S().evento); return "Pidiendo el ShakeMap al USGS…"; } },
+      resultado: function () { var a = sa(); if (!a) return { tit: "La sacudida", vacio: porque(), nota: S().modo === "shakemap" ? "El ShakeMap dice cuánto se movió cada lugar en un sismo real." : "" }; return { tit: "El suelo se sacude con", valor: B.medida(a.pga, 0.1, 3), u: "g", nota: "Intensidad " + intensidad(a.pga) + ", aproximadamente. La velocidad del suelo llega a " + B.medida(a.pgv, 3, 1) + " cm/s, " + B.origen("pgv") + ".", aviso: (a.pga < 0.1 ? "Con menos de 0.1 g solo la adaptación local aplica el corte de PGA. " : "") + B.supuestos() }; },
+      acciones: { modo: function (m) { B.modo(m); }, est: function (v) { B.cambiar("sacudida", function (s) { s.pgvest = v === "si"; }); }, evento: function (v) { B.editarEvento(v.trim()); }, cargar: function () { if (!S().evento) return "Escribe el código del sismo."; B.cargar(S().evento); return "Pidiendo el ShakeMap al USGS…"; } },
       arte: function (o) { return registro(o, { pga: 0.35, mw: 7.4 }); }
     },
     licuefaccion: {
@@ -144,8 +155,8 @@
       estado: function () { var z = r(); z = z && z[S().modelo]; return { hay: hay() && !!z, texto: z ? z.P === null ? "No se calcula aquí" : "Probabilidad de " + P(z.P) : "" }; },
       datos: function () { var z = r(); return M.chips("m", [["usgs", "Ground Failure"], ["general", "Zhu general"], ["costero", "Zhu costero"]], S().modelo, "Modelo") + (z ? "<div>" + M.et("Lo que dice cada uno") + "<div class='f-lista'>" + [["usgs", "Ground Failure"], ["general", "Zhu general"], ["costero", "Zhu costero"]].map(function (k) { return "<div class='f-dato'><b>" + P(z[k[0]].P) + "</b><span>" + k[1] + "</span></div>"; }).join("") + "</div></div>" : "") + M.pista(S().modelo === "costero" ? "El costero es exploratorio: sirve si los daños se concentran a menos de 20 km de la costa." : "Son modelos regionales, con celdas de casi 1 km. No reemplazan un ensayo en el terreno."); },
       escena: function (o) { var z = r(); if (!z) return vacia(o); z = z[S().modelo]; return hervor(o, { P: z.P, LSE: z.LSE, um: S().umbral }); }, ejemplo: ej, ejArriba: true,
-      resultado: function () { var z = r(); if (!z) return { tit: "La licuefacción", vacio: porque() }; z = z[S().modelo]; if (z.P === null) return { tit: "En este lugar", vacio: "No se calcula", nota: B.CORTES[z.corte] }; return { tit: "La probabilidad es de", valor: P(z.P).replace(" %", ""), u: "%", nota: clasifica(z) + (z.LSE >= 0.1 ? " Cerca del " + sig(z.LSE, 2) + " % de la celda mostraría señales en la superficie." : ""), aviso: hay() ? "" : "Sale de valores de partida, no de tu lugar." }; },
-      acciones: { m: function (v) { var p = Object.assign({}, S().puesto), e = S().ej; B.cambiar("x", function (s) { s.modelo = v; }); S().puesto = p; S().ej = e; } },
+      resultado: function () { var z = r(); if (!z) return { tit: "La licuefacción", vacio: porque() }; z = z[S().modelo]; if (z.P === null) return { tit: "En este lugar", vacio: "No se calcula", nota: B.CORTES[z.corte] }; return { tit: "La probabilidad es de", valor: P(z.P).replace(" %", ""), u: "%", nota: clasifica(z) + (z.LSE >= 0.1 ? " Cerca del " + sig(z.LSE, 2) + " % de la celda mostraría señales en la superficie." : ""), aviso: B.supuestos() }; },
+      acciones: { m: function (v) { B.cambiar(null, function (s) { s.modelo = v; }); } },
       arte: function (o) { return hervor(o, { P: 0.55, LSE: 14, um: 0.4 }); }
     },
     zona: {
@@ -154,7 +165,9 @@
       estado: function () { return { hay: hay() && !!r(), texto: "Mapa de probabilidad" }; },
       datos: function () { return M.chips("cerca", [["0", "Todo el país"], ["1", "Mi zona"]], cerca ? "1" : "0", "Ver") + leyenda() + M.pista(S().modo === "shakemap" ? "Con la sacudida de cada lugar según el ShakeMap." : "Usa la misma sacudida, lluvia y nivel del agua en todo el mapa. Sirve para comparar lugares, no es un escenario."); },
       escena: function (o) { return S().modo === "shakemap" && !B.evento() ? vacia(o) : mapa(o, { capa: "P", zona: cerca ? 0.35 : 0 }); }, ejemplo: ej, ejArriba: "der",
-      resultado: function () { var z = r(); if (!z) return { tit: "La zona", vacio: porque() }; var c = alrededor(); return { tit: "A menos de 10 km pasa el umbral", valor: c.n ? Math.round(100 * c.si / c.n) : "0", u: "%", nota: "Del terreno, con " + modelo() + ". El umbral es " + Math.round(100 * S().umbral) + " %.", aviso: hay() ? "" : "Sale de valores de partida, no de tu lugar." }; },
+      resultado: function () { var z = r(); if (!z) return { tit: "La zona", vacio: porque() }; var c = alrededor();
+        if (!c.n) return { tit: "La zona", vacio: "Sin celdas evaluables", nota: resumenZona(c) };
+        return { tit: "A menos de 10 km alcanza el umbral", valor: Math.round(100 * c.si / c.n), u: "%", nota: resumenZona(c), aviso: B.supuestos() }; },
       acciones: { cerca: function (v) { cerca = v === "1"; } },
       toque: function (x, y) { if (!vista) return; B.lugar(+(vista.x0 + x / vista.k).toFixed(4), +(vista.y1 - y / vista.k).toFixed(4)); },
       arte: function (o) { return B.capas() && sa() ? mapa(o, { capa: "P", pin: false }) : mapa(o, { capa: "tierra", pin: false }); }
@@ -163,38 +176,57 @@
   var cerca = true, viz = null;
   // Celdas de tierra con el centro a menos de 10 km del sitio que pasan el umbral.
   function alrededor() {
-    var K = B.capas(), s = S(), a0 = sa(), ev = s.modo === "shakemap", c = JSON.stringify([s.lon, s.lat, a0, s.precip, s.wtd, s.modelo, s.umbral, s.topes, s.p5, s.vsmodo, ev && B.evento() ? B.identidad(B.evento()) : 0]); if (viz && viz.c === c) return viz;
-    var d = K.meta.d, q = { c: c, n: 0, si: 0 }, f = Math.cos(s.lat * Math.PI / 180), k = 111.195; for (var y = -12; y <= 12; y++) for (var x = -12; x <= 12; x++) {
-      var lon = s.lon + x * d, lat = s.lat + y * d; if (Math.hypot(x * d * k * f, y * d * k) > 10) continue; var i = K.indice(lon, lat); if (i < 0 || K.region[i] !== 1) continue; var a = ev ? B.sacudidaEn(lon, lat) : a0; if (!a || a.fuera) continue;
-      var g = K.grad(K.pend[i]), dr = K.drio[i] / 10, dc = K.dcosta[i] / 10, b = { pgv: a.pgv, pga: a.pga, mw: a.mw, vs30: MOD.vs30Pendiente(g, "activo", s.vsmodo).vs30, precip: s.precip, wtd: s.wtd, dw: Math.min(dr, dc), dr: dr, dc: dc, pendiente: MOD.gradosDeGradiente(g) }, z = s.modelo === "usgs" ? MOD.usgs(b, MOD.opcionesTopes(s.topes, s.p5)) : s.modelo === "general" ? MOD.zhuGeneral(b) : MOD.zhuCostero(b); q.n++; if (z.P !== null && z.P >= s.umbral) q.si++;
+    var K = B.capas(), s = S(), a0 = sa(), ev = s.modo === "shakemap", c = JSON.stringify([s.lon, s.lat, a0, s.precip, s.wtd, s.modelo, s.umbral, s.topes, s.p5, s.vsmodo, ev && B.evento() ? B.evento().turno : 0]); if (viz && viz.c === c) return viz;
+    var q = { c: c, n: 0, si: 0 }, m = K.meta, rad = Math.PI / 180;
+    var fila = Math.floor((m.lat1 - s.lat) / m.d), col = Math.floor((s.lon - m.lon0) / m.d);
+    // Recorrer índices evita contar dos veces una celda al caer en un borde por redondeo.
+    for (var y = Math.max(0, fila - 12); y <= Math.min(m.nr - 1, fila + 12); y++) for (var x = Math.max(0, col - 12); x <= Math.min(m.nc - 1, col + 12); x++) {
+      var i = y * m.nc + x;
+      if (K.region[i] !== 1) continue;
+      var punto = K.celda(i);
+      var h = Math.sin((punto.lat - s.lat) * rad / 2) ** 2 +
+        Math.cos(s.lat * rad) * Math.cos(punto.lat * rad) * Math.sin((punto.lon - s.lon) * rad / 2) ** 2;
+      if (12742 * Math.asin(Math.sqrt(h)) >= 10) continue;
+      var a = ev ? B.sacudidaEn(punto.lon, punto.lat) : a0;
+      if (!a || a.fuera) continue;
+      var g = K.grad(K.pend[i]), dr = K.drio[i] / 10, dc = K.dcosta[i] / 10, b = { pgv: a.pgv, pga: a.pga, mw: a.mw, vs30: MOD.vs30Pendiente(g, "activo", s.vsmodo).vs30, precip: s.precip, wtd: s.wtd, dw: Math.min(dr, dc), dr: dr, dc: dc, pendiente: MOD.gradosDeGradiente(g) }, z = s.modelo === "usgs" ? MOD.usgs(b, MOD.opcionesTopes(s.topes, s.p5)) : s.modelo === "general" ? MOD.zhuGeneral(b) : MOD.zhuCostero(b);
+      if (z.P === null) continue;
+      q.n++;
+      if (z.P >= s.umbral) q.si++;
     }
     return (viz = q);
+  }
+  function resumenZona(c) {
+    if (!c.n) return "Sin celdas evaluables de Ecuador con centro a menos de 10 km.";
+    return c.si + " de " + c.n + " celdas evaluables de Ecuador (" + Math.round(100 * c.si / c.n) +
+      " %) alcanzan el umbral de " + Math.round(100 * S().umbral) + " % a menos de 10 km, con " + modelo() + ". Se usan los centros y las capas regionales.";
   }
   function pos(k, v, a, b) { var x = M.leer(v), s = S(); if (!(x >= a && x <= b)) return "Escribe un número entre " + a + " y " + b + "."; if (k === "lon") B.lugar(x, s.lat); else B.lugar(s.lon, x); }
   function dist(k, v, b) { if (!String(v).trim()) { B.cambiar("agua", function (s) { s[k] = null; }); return; } var x = M.leer(v); if (!(x >= 0 && x <= b)) return "Escribe un número entre 0 y " + b + " km."; B.cambiar("agua", function (s) { s[k] = x; }); }
 
   // ---------------------------------------------------------------- informe
   function informe(ancho) {
-    var s = S(), p = s.puesto, x = t(), a = sa(), z = r(), cif = [], sec = [], bien = [], rev = [], sup = [], fal = [], refs = ["Wald, D. J. y Allen", "Zhu, J."], tb, m = z && z[s.modelo];
-    if (m) cif.push(["licuefaccion", "Probabilidad de licuarse", P(m.P), ""]); if (m && m.LSE !== null) cif.push(["licuefaccion", "Área con señales", B.pct(m.LSE), ""]); if (x) cif.push(["suelo", "Vs30 " + (x.medido ? "medido" : "estimado"), String(Math.round(x.vs30)), "m/s"]); cif.push(["agua", "Nivel del agua", sig(s.wtd), "m"]); if (a) cif.push(["sacudida", "Sacudida (PGA)", sig(a.pga, 2), "g"]);
+    var s = S(), x = t(), a = sa(), z = r(), cif = [], sec = [], bien = [], rev = [], sup = [], fal = [], refs = ["Wald, D. J. y Allen", "Zhu, J."], tb, m = z && z[s.modelo];
+    if (m) cif.push(["licuefaccion", "Probabilidad de licuarse", P(m.P), ""]); if (m && m.LSE !== null) cif.push(["licuefaccion", "Área con señales", B.pct(m.LSE), ""]); if (x) cif.push(["suelo", "Vs30 " + (x.medido ? "medido" : "estimado"), String(B.medida(x.vs30, 620, 0)), "m/s"]); cif.push(["agua", "Nivel del agua", sig(s.wtd), "m"]); if (a) cif.push(["sacudida", "Sacudida (PGA" + (B.origen("pga") === "de partida" ? " de partida" : "") + ")", B.medida(a.pga, 0.1, 3), "g"]);
     if (x) {
-      tb = M.dl([["Coordenadas", s.lat.toFixed(4) + ", " + s.lon.toFixed(4)], ["Elevación", x.celda.elev + " m"], ["Pendiente", sig(x.pend) + "°"], ["Río más cercano", (x.drMas ? "más de " : "") + km(x.dr) + " km"], ["Costa", km(x.dc) + " km"]]); sec.push({ t: "El lugar", html: M.figura(mapa(M.caja(ancho, 460), { capa: "tierra" }), "Mapa hecho con las capas de la herramienta, en celdas de unos 0.93 km.") + tb.html, txt: tb.txt }); if (x.celda.sustituida) rev.push("El punto cae en el mar: el suelo se tomó de la tierra más cercana, a " + sig(x.celda.distanciaKm) + " km."); if (x.celda.region === 2) rev.push("El punto está fuera de Ecuador, donde las capas no se han comprobado.");
-      tb = M.dl([["Vs30", Math.round(x.vs30) + " m/s, " + (x.medido ? "medido" : "estimado por la pendiente")]].concat(x.medido ? [] : [["Clase NEHRP", x.wa.clase], ["Rango posible", (x.wa.min || "menos de 180") + " a " + (isFinite(x.wa.max) ? x.wa.max : "más de 760") + " m/s"]])); sec.push({ t: "El suelo", html: M.figura(columna(M.caja(ancho, 360), x.vs30), "Los primeros 30 m y la onda que los cruza. El dibujo del suelo es ilustrativo.") + tb.html, txt: tb.txt }); if (x.medido) bien.push("El Vs30 es medido, no estimado."); else fal.push("Un Vs30 medido en el lugar.");
+      tb = M.dl([["Coordenadas", s.lat.toFixed(4) + ", " + s.lon.toFixed(4)], ["Elevación", x.celda.elev + " m"], ["Pendiente", sig(x.pend) + "°"], ["Río más cercano", (x.drMas ? "más de " : "") + km(x.dr) + " km"], ["Costa", km(x.dc) + " km"]]); sec.push({ t: "El lugar", html: M.figura(mapa(M.caja(ancho, 460), { capa: "tierra" }), "Mapa hecho con las capas de la herramienta, en celdas de unos 0.93 km.") + tb.html, txt: tb.txt }); if (x.celda.sustituida) rev.push("El punto cae en el mar: el suelo se tomó de una celda de tierra a " + sig(x.celda.distanciaKm) + " km."); if (x.celda.region === 2) rev.push("El punto está fuera de Ecuador, donde las capas no se han comprobado.");
+      tb = M.dl([["Vs30", B.medida(x.vs30, 620, 0) + " m/s, " + (x.medido ? "medido" : "estimado por la pendiente")]].concat(x.medido ? [] : [["Clase NEHRP", x.wa.clase], ["Intervalo de la tabla", intervalo(x.wa)]])); sec.push({ t: "El suelo", html: M.figura(columna(M.caja(ancho, 360), x.vs30), "Los primeros 30 m y la onda que los cruza. El dibujo del suelo es ilustrativo.") + tb.html, txt: tb.txt }); if (x.medido) bien.push("El Vs30 es medido, no estimado."); else fal.push("Un Vs30 medido en el lugar.");
     } else rev.push((porque() || "No hay terreno en ese punto") + ".");
     tb = M.dl([["Nivel del agua", sig(s.wtd) + " m de hondura"], ["Lluvia media", sig(s.precip) + " mm al año"]].concat(x ? [["Agua más cercana", km(x.dw) + " km" + (s.dr !== null || s.dc !== null ? ", corregida a mano" : "")]] : [])); sec.push({ t: "El agua", html: M.figura(corteAgua(M.caja(ancho, 360), { wtd: s.wtd, lluvia: s.precip, rot: x ? (x.dr <= x.dc ? "río a " : "mar a ") + km(x.dw) + " km" : "" }), "La hondura del agua está a escala. La distancia al río, no.") + tb.html, txt: tb.txt });
-    if (a) { tb = M.dl([["Magnitud", "Mw " + a.mw.toFixed(1)], ["PGA", sig(a.pga) + " g"], ["PGV", sig(a.pgv) + " cm/s" + (a.estimada ? ", estimada de la PGA" : "")], ["Intensidad aproximada", intensidad(a.pga)], ["De dónde sale", a.fuente === "shakemap" ? "ShakeMap " + B.identidad(B.evento()) : "valores puestos a mano"]]); sec.push({ t: "La sacudida", html: tb.html, txt: tb.txt }); refs.push("Worden"); } else fal.push(S().modo === "shakemap" ? "El ShakeMap del sismo (ficha La sacudida)." : "La sacudida en el lugar.");
+    if (a) { tb = M.dl([["Magnitud", "Mw " + a.mw.toFixed(1) + ", " + B.origen("mw")], ["PGA", B.medida(a.pga, 0.1, 3) + " g, " + B.origen("pga")], ["PGV", B.medida(a.pgv, 3, 1) + " cm/s, " + B.origen("pgv")], ["Intensidad aproximada", intensidad(a.pga)], ["De dónde sale", a.fuente === "shakemap" ? "ShakeMap " + B.identidad(B.evento()) : s.ej ? "ejemplo" : "sismo supuesto"]]); sec.push({ t: "La sacudida", html: tb.html, txt: tb.txt }); refs.push("Worden"); } else fal.push(S().modo === "shakemap" ? "El ShakeMap del sismo (ficha La sacudida)." : "La sacudida en el lugar.");
     if (z) {
       tb = M.tabla([["Modelo"], ["Probabilidad", 1], ["Área con señales", 1]], ["usgs", "general", "costero"].map(function (k) { return [B.NOMBRES[k] + (k === s.modelo ? " (elegido)" : ""), P(z[k].P), z[k].LSE === null ? "—" : B.pct(z[k].LSE)]; })); var fs = m.P !== null ? B.sensibilidad(x, a) : [], tb2 = fs.length ? M.tabla([["Si cambia…"], ["De", 1], ["A", 1]], fs.map(function (f) { return [f[0], P(f[1]), P(f[2])]; })) : null;
-      sec.push({ t: "¿Se licúa?", html: M.figura(hervor(M.caja(ancho, 400), { P: m.P, LSE: m.LSE, um: s.umbral }), "Dibujo ilustrativo. La barra es la probabilidad del modelo elegido.") + "<p>" + esc(m.P === null ? B.CORTES[m.corte] : "La probabilidad es de " + P(m.P) + ". " + clasifica(m)) + "</p>" + tb.html + (tb2 ? "<h4>Cuánto cambia si un dato es otro</h4>" + tb2.html : ""), txt: tb.txt.concat(tb2 ? tb2.txt : []) }); refs.push("Allstadt", "Rashidian");
-      var pr = fs.map(function (f) { return [f[1], f[2]]; }).reduce(function (l, f) { return l.concat(f); }, []).filter(function (v) { return v !== null && isFinite(v); }); if (pr.length && m.P !== null) { var lo = Math.min.apply(null, pr), hi = Math.max.apply(null, pr); if (lo < s.umbral && hi >= s.umbral) rev.push("La respuesta puede cambiar de lado del umbral con un solo dato: va de " + P(lo) + " a " + P(hi) + "."); else bien.push("Al cambiar un dato a la vez, la respuesta queda del mismo lado del umbral (" + P(lo) + " a " + P(hi) + ")."); }
-      var c = alrededor(); sec.push({ t: "La zona", html: M.figura(mapa(M.caja(ancho, 460), { capa: "P", zona: 0.35 }), "Probabilidad con el modelo elegido" + (s.modo === "shakemap" ? "." : ", con la misma sacudida, lluvia y nivel del agua en todo el mapa.")) + leyenda() + "<p>A menos de 10 km, el " + (c.n ? Math.round(100 * c.si / c.n) : 0) + " % del terreno pasa el umbral de " + Math.round(100 * s.umbral) + " %.</p>", txt: ["A menos de 10 km, el " + (c.n ? Math.round(100 * c.si / c.n) : 0) + " % del terreno pasa el umbral."] });
+      sec.push({ t: "¿Se licúa?", html: M.figura(hervor(M.caja(ancho, 400), { P: m.P, LSE: m.LSE, um: s.umbral }), "Dibujo ilustrativo. La barra es la probabilidad del modelo elegido.") + "<p>" + esc(m.P === null ? B.CORTES[m.corte] : "La probabilidad es de " + P(m.P) + ". " + clasifica(m)) + "</p>" + tb.html + (tb2 ? "<h4>Cuánto cambia si un dato es otro</h4>" + tb2.html : ""), txt: [clasifica(m) || B.CORTES[m.corte]].concat(tb.txt, tb2 ? tb2.txt : []) }); refs.push("Allstadt", "Rashidian");
+      if (fs.length) sup.push("La sensibilidad cambia un dato a la vez. El rango no es un intervalo de confianza.");
+      var pr = fs.map(function (f) { return [f[1], f[2]]; }).reduce(function (l, f) { return l.concat(f); }, []).filter(function (v) { return v !== null && isFinite(v); }); if (pr.length && m.P !== null) { pr.push(m.P); var lo = Math.min.apply(null, pr), hi = Math.max.apply(null, pr); if (lo < s.umbral && hi >= s.umbral) rev.push("La respuesta puede cambiar de lado del umbral con un solo dato: va de " + P(lo) + " a " + P(hi) + "."); else bien.push("Al cambiar un dato a la vez, la respuesta queda del mismo lado del umbral (" + P(lo) + " a " + P(hi) + ")."); }
+      var c = alrededor(); sec.push({ t: "La zona", html: M.figura(mapa(M.caja(ancho, 460), { capa: "P", zona: 0.35 }), "Probabilidad con el modelo elegido" + (s.modo === "shakemap" ? "." : ", con la misma sacudida, lluvia y nivel del agua en todo el mapa.")) + leyenda() + "<p>" + esc(resumenZona(c)) + "</p>", txt: [resumenZona(c)] });
     }
-    var no = []; [["lugar", "el lugar"], ["freatico", "el nivel del agua"], ["lluvia", "la lluvia"], ["sacudida", "la sacudida"]].forEach(function (k) { if (!p[k[0]]) no.push(k[1]); }); if (no.length) sup.push("No pusiste " + M.unir(no).replace(/ y (?=[^y]*$)/, " ni ") + ": " + (no.length === 1 ? "quedó" : "quedaron") + " con el valor de partida.");
+    if (B.supuestos()) sup.unshift(B.supuestos());
     sup.push("Los modelos no se ajustaron con sismos de Ecuador ni con pozos de este lugar.", "Cada celda mide casi 1 km: no se ven rellenos, cauces viejos ni capas de arena bajo el terreno."); fal.push("Ensayos en el terreno (SPT, CPT) para saber si hay arena suelta.");
     return { nombre: s.nombre, tipo: "Informe de suelo y licuefacción", ejemplo: s.ej ? "Es un caso puesto para probar la página: la sacudida, la lluvia y el nivel del agua son valores de prueba." : "", cifras: cif, secciones: sec, bien: bien, revisar: rev, supuesto: sup, falta: fal, refs: M.referencias(METODO.HTML, refs), pie: "Hecho con Suelo y licuefacción. Es una estimación regional: no reemplaza ensayos de campo ni un estudio geotécnico." };
   }
 
-  function ct(que, k, op) { op.leer = function () { return S()[k]; }; op.poner = function (v) { B.cambiar(que, function (s) { s[k] = v; }); }; return op; }
+  function ct(que, k, op) { op.leer = function () { return S()[k]; }; op.poner = function (v) { B.cambiar(que, function (s) { s[k] = v; if (que === "sacudida") s.puesto[k] = 1; }); }; return op; }
   M.iniciar({
     clave: "sitio-licuefaccion-v1", color: COLOR, orden: ["lugar", "suelo", "agua", "sacudida", "licuefaccion", "zona"], datos: ["lugar", "suelo", "agua", "sacudida"], fichas: F, paneles: ["lugar", "suelo", "agua", "sacudida", "licuefaccion", "mapa-zona", "metodologia"], metodo: "metodologia", abrirPanel: B.abrirPanel, antes: { sitio: "licuefaccion", validacion: "metodologia" },
     tuEstudio: "Tu estudio", ejNombre: "Por ejemplo, Terreno del río", ejSitio: "Por ejemplo, Portoviejo", pregunta: "¿Se licuaría tu terreno?", sub: "Con agua y una sacudida fuerte, la arena suelta se comporta como líquido. Elige un lugar y mira qué tan probable es.", conQue: "Elige un lugar o cambia la sacudida.",

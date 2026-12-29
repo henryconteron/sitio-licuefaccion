@@ -2,6 +2,16 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- **El porcentaje de la zona se cuenta sobre las celdas donde el modelo se puede calcular.** Antes las laderas fuera del modelo contaban como si no pasaran el umbral. Con un sismo de prueba (Mw 7.5, 0.35 g), Guayaquil pasa de 56 a 59 % y Portoviejo de 6 a 7 %. La ficha dice cuántas celdas entran. Las probabilidades de cada sitio no cambian.
+- Los resultados y el informe dicen qué valores son de partida, cuáles se pusieron y si la PGV es estimada.
+- Una probabilidad pequeña se lee «menos de 0.5 %» y ya no «0 %». Un valor justo por debajo del umbral no se redondea hasta alcanzarlo.
+- El sitio pasa a Escenario sísmico con sus coordenadas y su Vs30 completos.
+- Un enlace de cálculo compartido no reemplaza tu sitio guardado y se conserva al moverte por la página o cambiar la dirección.
+- Un `grid.xml` con etiquetas repetidas se rechaza. Los comentarios del archivo ya no se confunden con datos.
+- El CSV incluye los supuestos y protege los textos que una hoja de cálculo leería como fórmula.
+
 ## 2026-12-25
 
 - Inicio con seis fichas (el lugar, el suelo, el agua, la sacudida, ¿se licúa? y la zona), cada una con un dibujo que sale del cálculo. Las secciones completas siguen el mismo orden y color.

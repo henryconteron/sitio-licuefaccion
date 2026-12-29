@@ -159,7 +159,7 @@
     }
     return Math.pow(10, (lo + hi) / 2);
   }
-  function pgvDePga(pga) { return pgvDeMmi(mmiDePga(pga)); }
+  function pgvDePga(pga) { return pga === 0 ? 0 : pgvDeMmi(mmiDePga(pga)); }
 
   return {
     aporteArea: aporteArea, WA07: WA07, vs30Pendiente: vs30Pendiente, gradienteDeGrados: gradienteDeGrados, gradosDeGradiente: gradosDeGradiente,

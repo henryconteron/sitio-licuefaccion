@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=5cf6454e">
+  <link rel="stylesheet" href="css/estilo.css?v=0bc375c5">
 </head>
 <body data-vista="inicio">
   <header class="cabecera">
@@ -25,7 +25,7 @@
           <p class="menu-nota">Quien reciba el enlace podrá leer esos datos. El navegador puede guardar la URL en el historial. El XML se comparte aparte.</p>
           <button id="i-csv" type="button">CSV con sitio, coordenadas y archivo</button>
           <label class="check"><input type="checkbox" id="i-guardar" checked> Recordar este sitio en el navegador</label>
-          <p class="menu-nota">Al desmarcar se borra la configuración guardada. Borrar datos vuelve a los valores de partida.</p>
+          <p class="menu-nota">Al desmarcar se borran el sitio y los datos del estudio guardados. Al abrir un enlace, Borrar datos reinicia esa vista sin borrar el estudio anterior si el guardado sigue desactivado.</p>
           <button id="i-borrar" type="button" class="peligro">Borrar datos</button>
         </div>
       </details>
@@ -112,7 +112,7 @@
             <div class="tit-tarjeta"><h2>Agua y clima</h2></div>
             <p class="nota">Las distancias salen de las capas del sitio; las puedes corregir si conoces mejor el lugar. La lluvia y el nivel freático no están en las capas: los valores iniciales son solo de ejemplo, pon los de tu zona (lluvia de WorldClim o de una estación del INAMHI; nivel freático de un pozo o del modelo de Fan et al., 2013). Pesan mucho en el resultado: revisa «¿Cuánto cambia…?» en los resultados.</p>
             <div class="rejilla-entradas">
-              <label class="campo">Lluvia media anual (mm) <input type="number" id="a-precip" min="0" max="8000" step="50" value="700"></label>
+              <label class="campo">Lluvia media anual (mm, sin separador de miles) <input type="number" id="a-precip" min="0" max="8000" step="50" value="700"></label>
               <label class="campo">Profundidad del nivel freático (m) <input type="number" id="a-wtd" min="0" max="200" step="0.5" value="3"></label>
               <label class="campo">Distancia al río más cercano (km) <input type="number" id="a-dr" min="0" max="100" step="0.1"></label>
               <label class="campo">Distancia a la costa (km) <input type="number" id="a-dc" min="0" max="1000" step="0.1"></label>
@@ -146,7 +146,7 @@
                 <label class="campo">PGV (cm/s) <input type="number" id="f-pgv" min="0" max="400" step="1" value="40"></label>
               </div>
               <label class="check"><input type="checkbox" id="f-pgvest"> Estimar la PGV desde la PGA (Worden et al., 2012)</label>
-              <p class="nota">Este enlace transmite nombre, coordenadas y Vs30 al abrirlo. Puedes sacar la PGA y la PGV de tu <a id="f-escenario" target="_blank" rel="noopener">escenario sísmico</a>: el enlace ya lleva este sitio con su Vs30. Usa la mediana. El escenario da PGV solo para fallas corticales; para interfase o intraplaca marca la casilla de arriba.</p>
+              <p class="nota">Este enlace transmite nombre, coordenadas y Vs30 al abrirlo. Escenario acepta de 150 a 1500 m/s y lo recibe como estimado. Si lo mediste, vuelve a marcarlo allí. Puedes sacar la PGA y la PGV de tu <a id="f-escenario" target="_blank" rel="noopener">escenario sísmico</a>: el enlace ya lleva este sitio con su Vs30. Usa la mediana. El escenario da PGV solo para fallas corticales; para interfase o intraplaca marca la casilla de arriba.</p>
             </div>
             <div id="b-shakemap" class="oculto">
               <div class="fila">
@@ -250,12 +250,12 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="js/modelos.js?v=5cf6454e"></script>
-  <script src="js/capas.js?v=5cf6454e"></script>
-  <script src="js/shakemap.js?v=5cf6454e"></script>
-  <script src="js/metodologia.js?v=5cf6454e"></script>
-  <script src="js/validacion.js?v=5cf6454e"></script>
-  <script src="js/marco.js?v=5cf6454e"></script>
-  <script src="js/app.js?v=5cf6454e"></script>
-  <script src="js/fichas.js?v=5cf6454e"></script>
+  <script src="js/modelos.js?v=0bc375c5"></script>
+  <script src="js/capas.js?v=0bc375c5"></script>
+  <script src="js/shakemap.js?v=0bc375c5"></script>
+  <script src="js/metodologia.js?v=0bc375c5"></script>
+  <script src="js/validacion.js?v=0bc375c5"></script>
+  <script src="js/marco.js?v=0bc375c5"></script>
+  <script src="js/app.js?v=0bc375c5"></script>
+  <script src="js/fichas.js?v=0bc375c5"></script>
 </body></html>

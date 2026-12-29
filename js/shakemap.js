@@ -16,6 +16,13 @@
     return t && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(t) ? Number(t) : NaN;
   }
   function leer(xml) {
+    // No confundir etiquetas documentadas en comentarios con datos del evento.
+    xml = xml.replace(/<!--[\s\S]*?-->/g, " ");
+    if (/<!--|<!\[CDATA\[|<!DOCTYPE/i.test(xml)) throw new Error("El XML contiene bloques no admitidos.");
+    ["shakemap_grid", "event", "grid_specification", "grid_data"].forEach(function (nombre) {
+      if ((xml.match(new RegExp("<" + nombre + "\\b", "g")) || []).length > 1)
+        throw new Error("Etiqueta duplicada en el grid.xml: " + nombre + ".");
+    });
     var spec = /<grid_specification\b[^>]*>/.exec(xml);
     var ev = /<event\b[^>]*>/.exec(xml), raiz = /<shakemap_grid\b[^>]*>/.exec(xml);
     if (!spec || !ev || !raiz || !/<\/shakemap_grid\s*>/.test(xml)) throw new Error("Se requiere un grid.xml completo de ShakeMap.");
