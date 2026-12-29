@@ -125,6 +125,14 @@ vendor/letras/        Fredoka y Nunito Sans (SIL OFL 1.1)
 - Leaflet 1.9.4 (BSD-2) va incluido en `vendor/leaflet`. El navegador solicita teselas según la zona visible a [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) o [Esri](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer). La opción sin fondo evita nuevas peticiones de base una vez seleccionada. OpenStreetMap se carga inicialmente. La consulta de eventos transmite el código al USGS y el enlace de escenario incluye nombre, coordenadas y Vs30. La ubicación del GPS solo se solicita con el botón correspondiente. Desactivar el guardado borra la configuración local y mantiene la preferencia. El reinicio no borra el historial del navegador.
 - Las letras Fredoka y Nunito Sans van en `vendor/letras/` con su licencia SIL OFL 1.1.
 
+## Sin conexión
+
+Abre [la página](https://henryconteron.github.io/sitio-licuefaccion/) una vez con internet. Después abre también sin conexión, y el navegador ofrece instalarla («Agregar a pantalla de inicio» en el celular). El fondo del mapa y los ShakeMap del USGS sí necesitan internet.
+
+`sw.js` guarda la copia. La lista de archivos y la versión las escribe `node tests/version.cjs --poner`: córrelo después de cambiar cualquier archivo de la página. `node tests/sinconexion.cjs` comprueba que la copia está completa, que no mezcla versiones y que no toca las de otras páginas del mismo dominio.
+
 ## Citar y cambios
 
 Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre pestañas, fichas e informe. Los `.js` y `.css` se piden con `?v=` y una huella de su contenido: después de cambiarlos, `node tests/version.cjs --poner` (necesita Node 22, sin instalar nada más).
+
+Para avisar de un error o proponer un cambio, mira [CONTRIBUTING.md](CONTRIBUTING.md).

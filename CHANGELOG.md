@@ -4,6 +4,7 @@ Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anter
 
 ## Sin publicar
 
+- La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.
 - **El porcentaje de la zona se cuenta sobre las celdas donde el modelo se puede calcular.** Antes las laderas fuera del modelo contaban como si no pasaran el umbral. Con un sismo de prueba (Mw 7.5, 0.35 g), Guayaquil pasa de 56 a 59 % y Portoviejo de 6 a 7 %. La ficha dice cuántas celdas entran. Las probabilidades de cada sitio no cambian.
 - Los resultados y el informe dicen qué valores son de partida, cuáles se pusieron y si la PGV es estimada.
 - Una probabilidad pequeña se lee «menos de 0.5 %» y ya no «0 %». Un valor justo por debajo del umbral no se redondea hasta alcanzarlo.
