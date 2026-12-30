@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=696d686d">
+  <link rel="stylesheet" href="css/estilo.css?v=00b730d4">
 </head>
 <body data-vista="inicio">
   <header class="cabecera">
@@ -44,6 +44,7 @@
       <button role="tab" id="tab-sacudida" aria-controls="sacudida" data-panel="sacudida" aria-selected="false">La sacudida</button>
       <button role="tab" id="tab-licuefaccion" aria-controls="licuefaccion" data-panel="licuefaccion" aria-selected="false">¿Se licúa?</button>
       <button role="tab" id="tab-mapa-zona" aria-controls="mapa-zona" data-panel="mapa-zona" aria-selected="false">La zona</button>
+      <button role="tab" id="tab-perforacion" aria-controls="perforacion" data-panel="perforacion" aria-selected="false">Tu perforación</button>
       <button role="tab" id="tab-metodologia" aria-controls="metodologia" data-panel="metodologia" aria-selected="false">Cómo se calcula</button>
     </div>
   </nav>
@@ -231,6 +232,31 @@
           </div>
     </section>
 
+    <!-- ================= TU PERFORACIÓN ================= -->
+    <section id="perforacion" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <h2>Golpes de la perforación</h2>
+            <p class="nota">Una capa por línea: profundidad en metros, golpes del ensayo SPT (N de campo), porcentaje de finos y tipo de suelo. Escribe «arcilla» en las capas que no son arena ni limo suelto: este método no las evalúa.</p>
+            <label class="campo ancho">Datos <textarea id="b-sondeo" rows="9" spellcheck="false" placeholder="1.5; 4; 12; arena&#10;3.0; 6; 8; arena&#10;4.5; 5; 70; arcilla&#10;6.0; 11; 5; arena"></textarea></label>
+            <div class="rejilla-entradas">
+              <label class="campo">Energía del martillo (%) <input type="number" id="b-er" min="30" max="100" step="1" value="60"></label>
+              <label class="campo">Peso del suelo sobre el agua (kN/m³) <input type="number" id="b-g1" min="12" max="24" step="0.1" value="18"></label>
+              <label class="campo">Peso del suelo bajo el agua (kN/m³) <input type="number" id="b-g2" min="14" max="24" step="0.1" value="19.5"></label>
+            </div>
+            <p class="nota">El nivel del agua, la magnitud y la PGA son los de las otras secciones. La PGA debe ser la de la superficie en tu sitio.</p>
+          </div>
+        </div>
+        <div class="col-res con-res">
+          <div class="tarjeta">
+            <h2>Capa por capa</h2>
+            <div id="b-res"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ================= METODOLOGÍA ================= -->
     <section id="metodologia" class="panel texto" role="tabpanel">
       <div class="tarjeta" id="metodo"></div>
@@ -279,14 +305,15 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="js/modelos.js?v=696d686d"></script>
-  <script src="js/capas.js?v=696d686d"></script>
-  <script src="js/shakemap.js?v=696d686d"></script>
-  <script src="js/inventario.js?v=696d686d"></script>
-  <script src="js/metodologia.js?v=696d686d"></script>
-  <script src="js/validacion.js?v=696d686d"></script>
-  <script src="js/marco.js?v=696d686d"></script>
-  <script src="js/app.js?v=696d686d"></script>
-  <script src="js/fichas.js?v=696d686d"></script>
-  <script src="js/sinconexion.js?v=696d686d"></script>
+  <script src="js/modelos.js?v=00b730d4"></script>
+  <script src="js/spt.js?v=00b730d4"></script>
+  <script src="js/capas.js?v=00b730d4"></script>
+  <script src="js/shakemap.js?v=00b730d4"></script>
+  <script src="js/inventario.js?v=00b730d4"></script>
+  <script src="js/metodologia.js?v=00b730d4"></script>
+  <script src="js/validacion.js?v=00b730d4"></script>
+  <script src="js/marco.js?v=00b730d4"></script>
+  <script src="js/app.js?v=00b730d4"></script>
+  <script src="js/fichas.js?v=00b730d4"></script>
+  <script src="js/sinconexion.js?v=00b730d4"></script>
 </body></html>

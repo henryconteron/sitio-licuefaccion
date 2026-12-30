@@ -19,6 +19,10 @@ El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como t
 - **ShakeMap del USGS**: carga un grid.xml compatible por su código (por ejemplo `us20005j32`, Pedernales 2016) o desde un archivo.
 - **Compartir y datos** permite desactivar el guardado del sitio, descargar un CSV y distinguir entre ubicación aproximada y cálculo completo.
 
+### Tu perforación
+
+Con golpes SPT por capa, porcentaje de finos y nivel del agua, la ficha da el factor de seguridad (Boulanger e Idriss, 2014) y el índice LPI (Iwasaki et al., 1978). `js/spt.js` tiene las ecuaciones y `tests/spt_casos.json` los 254 casos de campo con que se comprueba.
+
 ### Reproducción de un cálculo
 
 El enlace de zona redondea a dos decimales, puede cambiar de celda y abre los parámetros de ejemplo. El cálculo completo requiere seleccionar la casilla de datos exactos antes de copiar. Incluye las coordenadas, mediciones, ajustes de distancias, parámetros de sacudida, origen de PGV, modelo, umbral, exclusión y versión de capas. Omite el nombre del sitio y la ruta del archivo. Usa un fragmento de URL que puede permanecer en el historial y es legible para quien reciba el enlace. Abrir un cálculo compartido desactiva el guardado para esa vista.
@@ -76,7 +80,7 @@ Los intervalos (95 %) salen de remuestrear 27 grupos de sitios vecinos. El mapa 
 
 ## Límites
 
-- Es una evaluación regional con celdas de 1 km: no reemplaza ensayos de campo (SPT, CPT, Vs medido) ni un estudio geotécnico.
+- El mapa es una evaluación regional con celdas de 1 km: no reemplaza ensayos de campo (SPT, CPT, Vs medido) ni un estudio geotécnico.
 - El Vs30 desde la pendiente es un indicador con mucha dispersión; falla en mesetas de roca, rellenos y valles estrechos.
 - La lluvia media anual y el nivel freático son un valor que escribe el usuario, no capas, y pesan mucho: en Pedernales 2016 el área total licuada cambia más del doble entre combinaciones razonables.
 - El modelo de Zhu et al. (2017) no se ajustó con sismos de Sudamérica.

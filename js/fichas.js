@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   var B = Suelo, M = Marco, D = M.D, sig = M.sig, esc = M.esc;
-  var COLOR = { lugar: "#8be0b4", suelo: "#f3c98b", agua: "#8fd4f5", sacudida: "#ffa98f", licuefaccion: "#d5c3ea", zona: "#ffe08a" };
+  var COLOR = { lugar: "#8be0b4", suelo: "#f3c98b", agua: "#8fd4f5", sacudida: "#ffa98f", licuefaccion: "#d5c3ea", zona: "#ffe08a", perforacion: "#c7dd8b" };
   var CORTES = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5], TONOS = ["#cfe9e3", "#fde3bd", "#fdc37f", "#f98f3f", "#e2620f", "#b23c03", "#7a2402"];
   var CLASES = ["< 180", "180 a 240", "240 a 300", "300 a 360", "360 a 490", "490 a 620", "620 a 760", "> 760"], TVS = ["#7a4a2b", "#a0643a", "#c28350", "#d9a066", "#c9b48a", "#b0b09a", "#97a3a0", "#7f8f97"];
   var CIUDADES = [["Portoviejo", -80.455, -1.055], ["Quito", -78.51, -0.22], ["Guayaquil", -79.9, -2.19], ["Manta", -80.72, -0.95], ["Esmeraldas", -79.65, 0.96], ["Cuenca", -79.0, -2.9], ["Tena", -77.81, -0.99], ["Loja", -79.2, -3.99]];
@@ -171,8 +171,38 @@
       acciones: { cerca: function (v) { cerca = v === "1"; } },
       toque: function (x, y) { if (!vista) return; B.lugar(+(vista.x0 + x / vista.k).toFixed(4), +(vista.y1 - y / vista.k).toFixed(4)); },
       arte: function (o) { return B.capas() && sa() ? mapa(o, { capa: "P", pin: false }) : mapa(o, { capa: "tierra", pin: false }); }
+    },
+    perforacion: {
+      nombre: "Tu perforación", da: "Qué capas se licuarían", panel: "perforacion", banda: "Golpes SPT, finos y factor de seguridad por capa.",
+      pregunta: function () { return "¿Qué dice tu perforación?"; },
+      estado: function () { var x = B.sondeo(); return { hay: !!(x && x.filas.length), texto: x && x.r ? x.r.lpi > 0 ? "Se licuarían " + sig(x.r.espesor, 2) + " m" : "Resiste" : x ? M.plural(x.filas.length, "capa") : "" }; },
+      datos: function () { return M.et("Una capa por línea: profundidad, golpes, finos y tipo de suelo.") + M.pega("sondeo", S().sondeo, "1.5; 4; 12; arena\n3.0; 6; 8; arena\n4.5; 5; 70; arcilla", 7, "Golpes de la perforación") + M.control("wtd2") + M.pista("Los golpes son los del ensayo SPT, sin corregir. El método no evalúa arcillas: escribe «arcilla» en esas capas. La sacudida sale de la ficha La sacudida."); },
+      escena: function (o) { var x = B.sondeo(); return x && x.r ? perfil(o, x.r) : perfil(o, null); }, ejemplo: function () { return S().puesto.sondeo ? false : !!S().ej; }, ejArriba: "der",
+      resultado: function () { var x = B.sondeo(); if (!x || !x.r) return { tit: "Tu perforación", vacio: x && x.sinSacudida ? "Falta la sacudida" : "Sin golpes todavía", nota: x && x.errores.length ? x.errores[0] : "Es lo único que puede hablar de un punto exacto. El mapa solo compara zonas." }; return Object.assign(resSondeo(x), { aviso: B.avisosSondeo(x).join(" ") }); },
+      acciones: { sondeo: function (v) { B.cambiar("sondeo", function (s) { s.sondeo = v.slice(0, 4000); }); } },
+      arte: function (o) { return perfil(o, ARTE); }
     }
   };
+  function resSondeo(x) {
+    var r = x.r, p = r.peor; if (!p) return { tit: "Tu perforación", vacio: "Nada que evaluar", nota: "Todas las capas son arcilla o están sobre el agua." };
+    var malas = r.capas.filter(function (c) { return c.estado === "licua"; });
+    return { tit: "La capa más débil, a " + sig(p.z) + " m, tiene un factor de", valor: B.numFS(p).replace("más de ", ">\u202f"), u: "", nota: malas.length ? "Menos de 1 significa que se licuaría. Pasa en " + M.plural(malas.length, "capa") + ", cerca de " + sig(r.espesor, 2) + " m de suelo. El índice LPI es " + sig(r.lpi, 2) + ": posibilidad " + r.clase + " de ver daños en la superficie." : "Más de 1 significa que resiste. Ninguna capa evaluada se licuaría con esta sacudida." };
+  }
+  /* Perforación: cada barra es una capa, su largo son los golpes. */
+  var ARTE = { capas: [[1.5, 5, "seca"], [3, 7, "licua"], [4.5, 6, "licua"], [6, 9, "licua"], [7.5, 4, "arcilla"], [9, 20, "resiste"], [10.5, 30, "resiste"]].map(function (c, i) { return { z: c[0], n: c[1], estado: c[2], desde: i * 1.5 + (i ? 0.75 : 0), hasta: i * 1.5 + 2.25 }; }), hondo: 11.25 };
+  function perfil(o, r) {
+    var u = o.letra, top = o.sinTexto ? 0 : u * 2.4, H = o.h - top, x0 = o.sinTexto ? 0 : u * 3.4, W = o.w - x0, g = D.rect(0, 0, o.w, o.h, "#dff1fb"), c = r ? r.capas : [], hondo = r ? Math.max(6, r.hondo) : 12, k = H / hondo, nmax = Math.max(30, Math.max.apply(null, c.map(function (z) { return z.n; }).concat(0)) * 1.1), wtd = r === ARTE ? 2.3 : S().wtd, FON = { licua: "#ffd2c4", resiste: "#dcecc0", seca: "#f1e2c4", arcilla: "#cdbfd6" }, BAR = { licua: "#e0452f", resiste: "#5f9c3a", seca: "#b89a63", arcilla: "#8d7a9c" };
+    g += D.rect(0, top, o.w, H, "#efe3cb");
+    c.forEach(function (z) { var y = top + z.desde * k, h = (z.hasta - z.desde) * k, l = Math.max(u * 0.3, W * (o.sinTexto ? 0.86 : 0.62) * Math.min(1, z.n / nmax)), a = Math.min(h * 0.55, u * 1.7); g += D.rect(0, y, o.w, h + 0.5, FON[z.estado]) + D.trazo([[0, y], [o.w, y]], "#fff", u * 0.12) + D.rect(x0, top + z.z * k - a / 2, l, a, BAR[z.estado], "rx='" + D.n(a / 3) + "' " + D.borde(u * 0.14)); });
+    if (wtd < hondo) { var y = top + wtd * k; g += D.trazo([[0, y], [o.w, y]], "#1f4a9c", u * 0.26, "stroke-dasharray='" + D.n(u * 0.8) + " " + D.n(u * 0.55) + "'"); if (!o.sinTexto) g += D.placa(o.w - u * 3.6, y, u * 0.9, "agua", o); }
+    g += D.trazo([[0, top], [o.w, top]], D.tinta, u * 0.2);
+    if (!o.sinTexto) {
+      var paso = hondo > 16 ? 5 : hondo > 8 ? 2 : 1, m; for (m = paso; m < hondo; m += paso) g += D.letra(u * 0.5, top + m * k + u * 0.35, u * 0.88, m + " m", { a: "start" });
+      if (c.length) g += D.letra(x0, top - u * 0.8, u * 0.95, "Golpes por capa", { a: "start" }); else g += D.letra(o.w / 2, top + H / 2, u * 1.1, "Pega los golpes de tu perforación");
+      c.forEach(function (z) { var l = W * (o.sinTexto ? 0.86 : 0.62) * Math.min(1, z.n / nmax), y = top + z.z * k; if ((z.hasta - z.desde) * k < u * 1.1) return; g += D.letra(x0 + Math.max(u * 0.3, l) + u * 0.5, y + u * 0.35, u * 0.92, z.n + (z.estado === "licua" ? " · se licúa" : ""), { a: "start" }); });
+    }
+    return D.svg(o, g, r && r !== ARTE ? "Perforación: " + c.map(function (z) { return "a " + z.z + " m, " + z.n + " golpes, " + { licua: "se licuaría", resiste: "resiste", seca: "sobre el agua", arcilla: "arcilla" }[z.estado]; }).join("; ") : "Perforación con sus golpes por capa");
+  }
   var cerca = true, viz = null;
   function vecinasTxt() { var v = B.vecindad(); return v ? " En las celdas de al lado, a cerca de 1 km, va de " + P(v.P[0]) + " a " + P(v.P[1]) + "." : ""; }
   // Celdas de tierra con el centro a menos de 10 km del sitio que pasan el umbral.
@@ -224,16 +254,25 @@
     }
     var ve = m && m.P !== null ? B.vecindad() : null; if (ve && ve.P[0] < s.umbral && ve.P[1] >= s.umbral) rev.push("En las celdas de al lado, a cerca de 1 km, la probabilidad va de " + P(ve.P[0]) + " a " + P(ve.P[1]) + ": un paso cambia la respuesta.");
     if (B.supuestos()) sup.unshift(B.supuestos());
-    sup.push("Los modelos no se ajustaron con sismos de Ecuador ni con pozos de este lugar.", "El mapa no señala el punto exacto. En Pedernales 2016, los 55 desplazamientos laterales vistos en el campo caían en celdas con más valor que una cualquiera solo 60 de cada 100 veces.", "Cada celda mide casi 1 km: no se ven rellenos, cauces viejos ni capas de arena bajo el terreno."); fal.push("Ensayos en el terreno (SPT, CPT) para saber si hay arena suelta.");
+    var so = B.sondeo();
+    if (so && so.r) {
+      var q = so.r, rs = resSondeo(so); tb = M.tabla([["Hondura (m)", 1], ["Golpes", 1], ["Finos (%)", 1], ["Factor", 1], ["Probabilidad", 1], ["Resultado"]], q.capas.map(function (c) { return [sig(c.z), String(c.n), c.fc === null ? "—" : sig(c.fc), B.numFS(c), c.pl === null ? "—" : P(c.pl), { licua: "se licúa", resiste: "resiste", seca: "sobre el agua", arcilla: "no se evalúa" }[c.estado]]; }));
+      sec.push({ t: "Tu perforación", html: M.figura(perfil(M.caja(ancho, 460), q), "El largo de cada barra son los golpes medidos.") + "<p>" + esc((rs.valor ? rs.tit + " " + B.numFS(q.peor) + ". " : "") + rs.nota) + "</p>" + tb.html, txt: [(rs.valor ? rs.tit + " " + B.numFS(q.peor) + ". " : "") + rs.nota].concat(tb.txt) });
+      if (q.peor) cif.push(["perforacion", "Factor más bajo, a " + sig(q.peor.z) + " m", B.numFS(q.peor), ""]); if (q.peor) cif.push(["perforacion", "Índice LPI", sig(q.lpi, 2), ""]);
+      B.avisosSondeo(so).forEach(function (a) { rev.push(a); });
+      sup.push("En la perforación: martillo con " + sig(s.er) + " % de energía, barras 1.5 m más largas que la profundidad y suelo de " + sig(s.g1) + " y " + sig(s.g2) + " kN/m³ sobre y bajo el agua.", "Un factor menor que 1 usa la curva de diseño, que está del lado prudente: en 118 sitios que no se licuaron, avisó de más en 30.");
+      refs.push("Boulanger", "Idriss", "Iwasaki", "Youd");
+    }
+    sup.push("Los modelos no se ajustaron con sismos de Ecuador ni con pozos de este lugar.", "El mapa no señala el punto exacto. En Pedernales 2016, los 55 desplazamientos laterales vistos en el campo caían en celdas con más valor que una cualquiera solo 60 de cada 100 veces.", "Cada celda mide casi 1 km: no se ven rellenos, cauces viejos ni capas de arena bajo el terreno."); if (!(so && so.r)) fal.push("Ensayos en el terreno para saber si hay arena suelta. Con golpes SPT, usa la ficha Tu perforación.");
     return { nombre: s.nombre, tipo: "Informe de suelo y licuefacción", ejemplo: s.ej ? "Es un caso puesto para probar la página: la sacudida, la lluvia y el nivel del agua son valores de prueba." : "", cifras: cif, secciones: sec, bien: bien, revisar: rev, supuesto: sup, falta: fal, refs: M.referencias(METODO.HTML, refs), pie: "Hecho con Suelo y licuefacción. Es una estimación regional: no reemplaza ensayos de campo ni un estudio geotécnico." };
   }
 
   function ct(que, k, op) { op.leer = function () { return S()[k]; }; op.poner = function (v) { B.cambiar(que, function (s) { s[k] = v; if (que === "sacudida") s.puesto[k] = 1; }); }; return op; }
   M.iniciar({
-    clave: "sitio-licuefaccion-v1", color: COLOR, orden: ["lugar", "suelo", "agua", "sacudida", "licuefaccion", "zona"], datos: ["lugar", "suelo", "agua", "sacudida"], fichas: F, paneles: ["lugar", "suelo", "agua", "sacudida", "licuefaccion", "mapa-zona", "metodologia"], metodo: "metodologia", abrirPanel: B.abrirPanel, antes: { sitio: "licuefaccion", validacion: "metodologia" },
+    clave: "sitio-licuefaccion-v1", color: COLOR, orden: ["lugar", "suelo", "agua", "sacudida", "licuefaccion", "zona", "perforacion"], datos: ["lugar", "suelo", "agua", "sacudida"], fichas: F, paneles: ["lugar", "suelo", "agua", "sacudida", "licuefaccion", "mapa-zona", "perforacion", "metodologia"], metodo: "metodologia", abrirPanel: B.abrirPanel, antes: { sitio: "licuefaccion", validacion: "metodologia" },
     tuEstudio: "Tu estudio", ejNombre: "Por ejemplo, Terreno del río", ejSitio: "Por ejemplo, Portoviejo", pregunta: "¿Se licuaría tu terreno?", sub: "Con agua y una sacudida fuerte, la arena suelta se comporta como líquido. Elige un lugar y mira qué tan probable es.", conQue: "Elige un lugar o cambia la sacudida.",
     controles: {
-      vs: ct("vs", "vsmed", { et: "Vs30 medido", u: "m/s", min: 100, max: 1500, base: 300, paso: 10, tope: [100, 2000] }), wtd: ct("freatico", "wtd", { et: "Hondura del agua", ayuda: "nivel freático", u: "m", min: 0, max: 40, base: 3, paso: 0.5, tope: [0, 200] }), precip: ct("lluvia", "precip", { et: "Lluvia", ayuda: "media de un año", u: "mm", min: 0, max: 5000, base: 700, paso: 50, tope: [0, 8000] }),
+      vs: ct("vs", "vsmed", { et: "Vs30 medido", u: "m/s", min: 100, max: 1500, base: 300, paso: 10, tope: [100, 2000] }), wtd: ct("freatico", "wtd", { et: "Hondura del agua", ayuda: "nivel freático", u: "m", min: 0, max: 40, base: 3, paso: 0.5, tope: [0, 200] }), wtd2: ct("freatico", "wtd", { et: "Hondura del agua", ayuda: "en la perforación", u: "m", min: 0, max: 40, base: 3, paso: 0.5, tope: [0, 200] }), precip: ct("lluvia", "precip", { et: "Lluvia", ayuda: "media de un año", u: "mm", min: 0, max: 5000, base: 700, paso: 50, tope: [0, 8000] }),
       mw: ct("sacudida", "mw", { et: "Magnitud", u: "Mw", min: 5, max: 9, base: 7.8, dec: 1, paso: 0.1, tope: [4, 9.5] }), pga: ct("sacudida", "pga", { et: "PGA", ayuda: "aceleración máxima del suelo", u: "g", min: 0.02, max: 1.5, base: 0.35, log: true, tope: [0, 3] }), pgv: ct("sacudida", "pgv", { et: "PGV", ayuda: "velocidad máxima del suelo", u: "cm/s", min: 1, max: 200, base: 40, log: true, tope: [0, 400] })
     },
     hayDatos: hay, ejemplo: { es: function () { return !!S().ej; }, abrir: B.ejemplo, texto: "Es un caso puesto para probar la página: la sacudida, la lluvia y el nivel del agua son valores de prueba." }, informe: informe

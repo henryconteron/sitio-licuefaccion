@@ -73,12 +73,15 @@
     v: 2, puesto: {}, ej: false,
     nombre: "Portoviejo", lon: -80.455, lat: -1.055, modo: "manual", mw: 7.8, pga: 0.35, pgv: 40, pgvest: false,
     evento: "us20005j32", precip: 700, wtd: 3, dr: null, dc: null,
-    costa: true, vsmodo: "medio", vsmed: null, modelo: "usgs", umbral: 0.4, topes: "rb20", p5: true, capa: "vs30"
+    costa: true, vsmodo: "medio", vsmed: null, modelo: "usgs", umbral: 0.4, topes: "rb20", p5: true, capa: "vs30",
+    sondeo: "", er: 60, g1: 18, g2: 19.5
   };
+  // Perforación inventada para probar la página.
+  var EJ_SONDEO = "1.5; 5; 15; arena\n3; 7; 10; arena\n4.5; 6; 8; arena\n6; 9; 5; arena\n7.5; 4; 85; arcilla\n9; 14; 12; arena\n10.5; 22; 6; arena\n12; 31; 5; arena";
   var S = JSON.parse(JSON.stringify(INICIAL));
   var campos = {
     lon: "s-lon", lat: "s-lat", mw: "f-mw", pga: "f-pga", pgv: "f-pgv",
-    precip: "a-precip", wtd: "a-wtd", vsmed: "o-vsmed", dr: "a-dr", dc: "a-dc"
+    precip: "a-precip", wtd: "a-wtd", vsmed: "o-vsmed", dr: "a-dr", dc: "a-dc", er: "b-er", g1: "b-g1", g2: "b-g2"
   };
   function cambiarSitio(lon, lat) {
     if (lon === S.lon && lat === S.lat) return;
@@ -92,7 +95,7 @@
   }
   function marcas(p) {
     var limpio = {};
-    ["lugar", "nombre", "vs", "lluvia", "freatico", "agua", "sacudida", "mw", "pga", "pgv", "ejemplo", "antiguo"].forEach(function (k) {
+    ["lugar", "nombre", "vs", "lluvia", "freatico", "agua", "sacudida", "mw", "pga", "pgv", "sondeo", "ejemplo", "antiguo"].forEach(function (k) {
       if (p && p[k] === 1) limpio[k] = 1;
     });
     return limpio;
@@ -268,13 +271,16 @@
     $("b-manual").classList.toggle("oculto", S.modo !== "manual");
     $("b-shakemap").classList.toggle("oculto", S.modo !== "shakemap");
     $("f-pgv").disabled = !!S.pgvest;
+    if ($("b-sondeo").value !== S.sondeo) $("b-sondeo").value = S.sondeo;
+    $("b-er").value = S.er; $("b-g1").value = S.g1; $("b-g2").value = S.g2;
   }
 
   function desdeFormulario() {
     S.costa = $("s-costa").checked;
     S.nombre = $("s-nombre").value.trim() || "Sitio";
     cambiarSitio(num("s-lon"), num("s-lat"));
-    ["mw", "pga", "pgv", "precip", "wtd"].forEach(function (k) { S[k] = num(campos[k]); });
+    ["mw", "pga", "pgv", "precip", "wtd", "er", "g1", "g2"].forEach(function (k) { S[k] = num(campos[k]); });
+    S.sondeo = $("b-sondeo").value.slice(0, 4000);
     S.pgvest = $("f-pgvest").checked;
     S.evento = $("f-evento").value.trim();
     S.vsmodo = $("o-vsmodo").value;
@@ -296,7 +302,37 @@
     return P >= S.umbral ? "<span class='etiqueta alta'>sobre el umbral</span>" : "";
   }
 
+  // La perforación usa el agua y la sacudida del sitio. Sin datos devuelve null.
+  function sondeo() {
+    if (!S.sondeo.trim() || !validar()) return null;
+    var l = window.SPT.leer(S.sondeo), sa = sacudidaEn(S.lon, S.lat); if (!l.filas.length || !sa || sa.fuera || !(sa.pga > 0)) return { filas: l.filas, errores: l.errores, r: null, sinSacudida: !!l.filas.length };
+    return { filas: l.filas, errores: l.errores, mw: sa.mw, pga: sa.pga, r: window.SPT.perfil(l.filas, { wtd: S.wtd, amax: sa.pga, mw: sa.mw, er: S.er, g1: S.g1, g2: S.g2 }) };
+  }
+  function avisosSondeo(x) {
+    var a = x.errores.slice(), sin = x.filas.filter(function (z) { return z.fc === null && !z.arcilla; }).length;
+    if (!S.puesto.freatico) a.push("El nivel del agua es un valor de partida: pon el que se midió en la perforación.");
+    if (S.modo === "manual" && !(S.puesto.pga && S.puesto.mw)) a.push("La sacudida es un valor de partida: pon la PGA en la superficie y la magnitud.");
+    if (sin) a.push((sin > 1 ? sin + " capas no tienen" : "Una capa no tiene") + " porcentaje de finos: se toma 0 %, el lado prudente.");
+    if (x.filas.some(function (z) { return z.rechazo; })) a.push("El rechazo se toma como 50 golpes.");
+    if (x.r && !x.r.completo && x.r.lpi > 0) a.push("La perforación llega a " + x.r.hondo.toFixed(1) + " m y el índice LPI suma hasta 20 m: puede ser mayor.");
+    return a;
+  }
+  function numFS(c) { return c.fs === null ? "—" : c.fs > 3 ? "más de 3" : c.fs.toFixed(2); }
+  function pintarSondeo() {
+    var x = sondeo(), h = "";
+    if (!x) h = "<p class='nota'>Pega los golpes de tu perforación para ver qué capas se licuarían.</p>";
+    else {
+      if (x.r) h += "<div class='res-grande'><div><b>" + x.r.lpi.toFixed(1) + "</b> <span>índice LPI, posibilidad " + x.r.clase + " de ver daños en la superficie</span></div></div><div class='tabla' tabindex='0' role='region' aria-label='Capas, se desliza de lado'><table><thead><tr><th class='num'>Hondura (m)</th><th class='num'>Golpes</th><th class='num'>Finos (%)</th><th class='num'>(N₁)₆₀cs</th><th class='num'>CSR</th><th class='num'>Factor de seguridad</th><th class='num'>Probabilidad</th><th></th></tr></thead><tbody>" +
+        x.r.capas.map(function (c) { var ok = c.fs !== null; return "<tr><td class='num'>" + c.z + "</td><td class='num'>" + c.n + "</td><td class='num'>" + (c.fc === null ? "—" : c.fc) + "</td><td class='num'>" + (ok ? c.n1cs.toFixed(1) : "—") + "</td><td class='num'>" + (ok ? c.csr.toFixed(3) : "—") + "</td><td class='num'>" + numFS(c) + "</td><td class='num'>" + (ok ? probabilidad(c.pl) : "—") + "</td><td>" + { licua: "<span class='etiqueta alta'>se licúa</span>", resiste: "", seca: "sobre el agua", arcilla: "no se evalúa" }[c.estado] + "</td></tr>"; }).join("") + "</tbody></table></div>";
+      else if (x.sinSacudida) h += "<p class='aviso'>Falta la sacudida en este sitio.</p>";
+      h += avisosSondeo(x).map(function (a) { return "<p class='aviso'>" + esc(a) + "</p>"; }).join("");
+      h += "<p class='nota'>Con Mw " + (x.mw ? f(x.mw, 1) + ", PGA " + f(x.pga, 3) + " g" : "—") + " y el agua a " + S.wtd + " m. Un factor menor que 1 significa que la capa se licuaría con la curva de diseño, que deja un 15 % de probabilidad de licuarse justo en 1. No reemplaza un estudio geotécnico.</p>";
+    }
+    $("b-res").innerHTML = h;
+  }
+
   function render() {
+    pintarSondeo();
     if (!validar()) {
       actualizarEnlaceEscenario(null);
       $("s-cifras").textContent = $("s-avisos").textContent = "";
@@ -657,10 +693,10 @@
       S.modo = b.dataset.modo; S.puesto.sacudida = 1; S.ej = false; aFormulario(); guardar(); render(); redibujar();
     });
   });
-  ["s-costa", "s-nombre", "s-lon", "s-lat", "f-mw", "f-pga", "f-pgv", "f-pgvest", "a-precip", "a-wtd", "o-vsmodo", "o-vsmed", "o-modelo", "o-umbral", "o-topes", "o-p5", "m-capa"].forEach(function (id) {
+  ["s-costa", "s-nombre", "s-lon", "s-lat", "f-mw", "f-pga", "f-pgv", "f-pgvest", "a-precip", "a-wtd", "o-vsmodo", "o-vsmed", "o-modelo", "o-umbral", "o-topes", "o-p5", "m-capa", "b-sondeo", "b-er", "b-g1", "b-g2"].forEach(function (id) {
     $(id).addEventListener("change", function () {
       desdeFormulario();
-      var que = { "s-lon": "lugar", "s-lat": "lugar", "s-nombre": "lugar", "f-mw": "sacudida", "f-pga": "sacudida", "f-pgv": "sacudida", "f-pgvest": "sacudida", "a-precip": "lluvia", "a-wtd": "freatico", "o-vsmed": "vs", "o-vsmodo": "vs" }[id];
+      var que = { "s-lon": "lugar", "s-lat": "lugar", "s-nombre": "lugar", "f-mw": "sacudida", "f-pga": "sacudida", "f-pgv": "sacudida", "f-pgvest": "sacudida", "a-precip": "lluvia", "a-wtd": "freatico", "o-vsmed": "vs", "o-vsmodo": "vs", "b-sondeo": "sondeo", "b-er": "sondeo", "b-g1": "sondeo", "b-g2": "sondeo" }[id];
       if (que) {
         S.puesto[id === "s-nombre" ? "nombre" : que] = 1;
         if (["f-pga", "f-pgv", "f-mw"].includes(id)) S.puesto[id.slice(2)] = 1;
@@ -831,6 +867,7 @@
   window.Suelo = {
     estado: function () { return S; }, abrirPanel: abrir, capas: function () { return K; }, valido: validar, sitio: function () { return K && validar() ? sitioActual() : null; }, sacudida: function () { return sacudidaEn(S.lon, S.lat); }, sacudidaEn: sacudidaEn, evaluar: evaluar, sensibilidad: filasSensibles, vecindad: vecindad, NOMBRES: NOMBRES, CORTES: CORTES, evento: function () { return SM; }, identidad: identidad, pct: pct,
     // Cambia un dato, anota que lo puso la persona y vuelve a calcular.
+    sondeo: sondeo, avisosSondeo: avisosSondeo, numFS: numFS,
     medida: medida, supuestos: supuestos, origen: origen, avisoEscenario: avisoEscenario,
     cambiar: function (que, hacer) {
       hacer(S);
@@ -844,7 +881,7 @@
     },
     lugar: function (lon, lat, nombre) { cambiarSitio(lon, lat); S.nombre = nombre || "Sitio"; S.puesto.lugar = 1; S.ej = false; aFormulario(); guardar(); render(); redibujar(); if (mapa) mapa.panTo([S.lat, S.lon]); },
     gps: function () { $("s-gps").click(); }, modo: function (m) { document.querySelector("#f-modo [data-modo=" + m + "]").click(); }, cargar: function (id) { $("f-evento").value = S.evento = id; $("f-cargar").click(); }, avisoEvento: function () { return $("f-sm-estado").textContent; }, escenario: function () { return $("f-escenario").href; }, error: function () { return errorCapas; },
-    ejemplo: function () { S = JSON.parse(JSON.stringify(INICIAL)); S.ej = true; S.puesto = { ejemplo: 1 }; $("i-consentir").checked = false; limpiarEvento("Carga un ShakeMap."); aFormulario(); guardar(); render(); redibujar(); if (mapa) mapa.setView([S.lat, S.lon], 9); }
+    ejemplo: function () { S = JSON.parse(JSON.stringify(INICIAL)); S.ej = true; S.puesto = { ejemplo: 1 }; S.sondeo = EJ_SONDEO; $("i-consentir").checked = false; limpiarEvento("Carga un ShakeMap."); aFormulario(); guardar(); render(); redibujar(); if (mapa) mapa.setView([S.lat, S.lon], 9); }
   };
   if (privado) Marco.noGuardar(true);
 })();

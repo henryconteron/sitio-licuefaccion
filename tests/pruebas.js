@@ -5,6 +5,7 @@
  * 2. Zhu et al. (2017) y Allstadt et al. (2022): los 10 sitios de prueba de
  *    OpenQuake (openquake/sep/tests/test_liquefaction.py y data/test_site_params.csv),
  *    con sus valores esperados de probabilidad y extensión areal.
+ *    También los 254 casos con SPT de Idriss y Boulanger (2010) y Boulanger e Idriss (2014): tests/spt_casos.json.
  * 3. Propiedades: cortes, monotonía, conversión PGA→PGV, lectura de capas.
  */
 "use strict";
@@ -143,6 +144,34 @@ if (fs.existsSync(f)) {
     var lejos = I.comparar(K, function (c) { return c.lat > -0.5 ? { pga: 0.3, lse: null } : null; });
     ok(lejos.sitios < 55 && lejos.sitios > 0 && Math.abs(lejos.fondo - 0.5) < 1e-9, "comparar: fuera del ShakeMap no cuenta y una celda excluida vale 0");
   }
+})();
+
+// ---------------------------------------------------------------- perforación con SPT
+(function () {
+  var S = require("../js/spt.js"), J = JSON.parse(fs.readFileSync(path.join(__dirname, "spt_casos.json"), "utf8"));
+  function fila(l) { return l.split(" ").map(function (x, i) { return i === 2 ? x : +x; }); }
+  var A = J.casos_230.map(fila).map(function (r) { return { q: r[2], p: { mw: r[0], amax: r[1], z: r[3], sv: r[4], sef: r[5], n1: r[6], fc: r[7] } }; });
+  var N = J.casos_24.map(fila);
+  // Paso a paso contra las columnas publicadas de los 24 casos.
+  N.forEach(function (r, i) {
+    var c = S.corregir(r[7] * r[9] * r[10] * r[12] * r[13], r[6], r[14]), x = S.punto({ mw: r[0], amax: r[1], z: r[3], sv: r[5], sef: r[6], n1: r[8], fc: r[14] });
+    cerca(c.n1, r[8], 0.12, "SPT caso " + i + ": N1,60"); cerca(c.cn, r[11], 0.04, "SPT caso " + i + ": CN"); cerca(x.rd, r[16], 0.0075, "SPT caso " + i + ": rd"); cerca(x.ks, r[17], 0.0075, "SPT caso " + i + ": Ks"); cerca(x.csr, r[19], 0.01, "SPT caso " + i + ": CSR");
+  });
+  cerca(S.crr(15), Math.exp(15 / 14.1 + Math.pow(15 / 126, 2) - Math.pow(15 / 23.6, 3) + Math.pow(15 / 25.4, 4) - 2.8), 1e-12, "SPT: resistencia de la ec. 2.25"); ok(S.crr(40) === Infinity, "SPT: arena densa no se licúa");
+  cerca(S.probabilidad(S.crr(12), 12), 0.1587, 1e-3, "SPT: la curva de diseño vale 16 % de probabilidad"); cerca(S.msf(7.5, 12), 1, 0.005, "SPT: el factor de magnitud vale 1 en 7.5"); ok(S.msf(6, 25) > S.msf(6, 8), "SPT: pesa más en arena firme");
+  function cuenta(L) { var o = { Y: [0, 0], N: [0, 0], M: [0, 0] }; L.forEach(function (c) { o[c.q][S.punto(c.p).fs < 1 ? 0 : 1]++; }); return JSON.stringify([o.Y, o.N]); }
+  ok(cuenta(A) === "[[110,5],[24,88]]", "SPT: 230 casos, " + cuenta(A));
+  var B = N.map(function (r) { return { q: r[2], p: { mw: r[0], amax: r[1], z: r[3], sv: r[5], sef: r[6], n1: r[8], fc: r[14] } }; }); ok(cuenta(B) === "[[17,1],[6,0]]", "SPT: 24 casos, " + cuenta(B));
+  // Lectura del texto.
+  var l = S.leer("prof;N;finos;tipo\n1,5;4;12;arena\n3;R;;arena\n4.5 8 30\n6, 5, 90, arcilla blanda\n7,5\t9\t5\tarena");
+  ok(l.errores.length === 0 && l.filas.length === 5 && l.filas[0].z === 1.5 && l.filas[1].n === 50 && l.filas[1].fc === null && l.filas[3].arcilla && l.filas[2].fc === 30 && l.filas[4].z === 7.5, "SPT: lee coma decimal, tabuladores, rechazo y arcilla " + JSON.stringify(l));
+  ok(S.leer("3;5;5\n2;5;5").errores.length === 1 && S.leer("3;500;5").errores.length === 1 && S.leer("3;5;120").errores.length === 1 && S.leer("35;5;5").errores.length === 1, "SPT: rechaza datos fuera de rango");
+  // Índice LPI: 20 m de arena sin resistencia dan casi el máximo, 100; el agua honda lo baja a cero.
+  var F = []; for (var z = 0.5; z < 20; z++) F.push({ z: z, n: 0, fc: 0, arcilla: false }); var q = { wtd: 0, amax: 5, mw: 9, er: 60, g1: 18, g2: 19.5 }, p = S.perfil(F, q);
+  ok(p.lpi > 97 && p.lpi <= 100 && p.completo && p.clase === "muy alta", "LPI cerca de 100: " + p.lpi); ok(S.perfil(F, Object.assign({}, q, { wtd: 25 })).lpi === 0, "LPI 0 sobre el agua");
+  var cap = [{ z: 5, n: 5, fc: 0, arcilla: false }, { z: 7, n: 60, fc: 0, arcilla: false }], u = S.perfil(cap, { wtd: 2, amax: 0.4, mw: 7.8, er: 60, g1: 18, g2: 19.5 }), c0 = u.capas[0];
+  cerca(u.lpi, (1 - c0.fs) * (10 * 4 - 0.25 * (36 - 4)), 1e-9, "LPI: integral de 2 a 6 m"); ok(u.capas[1].estado === "resiste" && u.peor === c0 && c0.estado === "licua", "SPT: estados"); cerca(c0.sv, 2 * 18 + 3 * 19.5, 1e-9, "SPT: esfuerzo total"); cerca(c0.sef, 94.5 - 9.81 * 3, 1e-9, "SPT: esfuerzo efectivo");
+  ok(S.perfil([{ z: 5, n: 5, fc: 90, arcilla: true }], q).peor === null, "SPT: la arcilla no se evalúa");
 })();
 
 console.log(n + " pruebas, " + fallos + " fallos. Máxima diferencia con OpenQuake: " + maxDif.toExponential(2));
