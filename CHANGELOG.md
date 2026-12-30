@@ -2,6 +2,10 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- Segundo sismo de comparación: Balao, 2023 (Mw 6.8). En las celdas donde el USGS calcula, esta página da 451 km² licuados contra 392. Los cálculos no cambian. La comparación está al final de «Cómo se calcula».
+
 ## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.

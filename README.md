@@ -61,7 +61,7 @@ El primer comando ejecuta 114 comprobaciones (Node 18 o más nuevo).
 - Los 10 sitios de prueba de OpenQuake (GEM) para los modelos costero, general y USGS: probabilidad y extensión areal coinciden con diferencia máxima de 4 × 10⁻⁸.
 - Cortes de los modelos (PGV < 3 cm/s, Vs30 > 620 m/s, PGA < 0.1 g, pendiente > 5°), topes de lluvia (1700 mm de Rashidian y Baise, 2020, o 1700 mm y 150 cm/s efectivos de GEM 3.24.0), monotonía, conversión PGA→PGV y lectura de las capas en lugares conocidos.
 
-La validación, al final de Cómo se calcula, repite la comparación con OpenQuake en el navegador y, con el ShakeMap del sismo de Pedernales (2016), compara con los sitios donde se observó licuefacción (EEFIT, 2018), con el área total que estimó el USGS (2 534 km²) para varias combinaciones de lluvia y nivel freático, y con el Vs30 que usó el ShakeMap (con el punto medio y con la interpolación dentro de cada rango).
+La validación, al final de Cómo se calcula, repite la comparación con OpenQuake en el navegador y, con el ShakeMap del sismo de Pedernales (2016), compara con los sitios donde se observó licuefacción (EEFIT, 2018), con el área total que estimó el USGS (2 534 km²) para varias combinaciones de lluvia y nivel freático, y con el Vs30 que usó el ShakeMap (con el punto medio y con la interpolación dentro de cada rango). También compara con el sismo de Balao de 2023: 451 km² aquí contra 392 del USGS en las mismas celdas.
 
 ## Límites
 
