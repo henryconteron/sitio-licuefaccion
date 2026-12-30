@@ -121,5 +121,29 @@ if (fs.existsSync(f)) {
   ok(cerc && cerc.region !== 0, "puerto de Manta: celda de tierra más cercana");
 }
 
+// ---------------------------------------------------------------- inventario de campo de Pedernales (Chunga et al., 2019)
+(function () {
+  var I = require("../js/inventario.js");
+  ok(I.LATERALES.length === 55 && I.OTROS.length === 133, "inventario: 55 laterales y 133 de otro tipo");
+  var mejia = I.LATERALES.filter(function (p) { return Math.abs(p[0] + 80.4697) < 5e-4 && Math.abs(p[1] + 0.9899) < 5e-4; });
+  ok(mejia.length === 1, "el puente Mejía cae donde lo pone el informe EEFIT (paso de UTM a grados)");
+  cerca(I.auc([1, 2, 3], [[0, 1], [2, 1], [5, 2]]), 0.375, 1e-12, "AUC con empates y pesos, hecho a mano");
+  cerca(I.auc([4, 4], [[4, 1], [4, 3]]), 0.5, 1e-12, "AUC sin diferencia: 0.5");
+  cerca(I.auc([9], [[1, 1], [2, 1]]), 1, 1e-12, "AUC perfecto");
+  // Malla chica: 5 × 5, mar en la primera columna.
+  var region = new Uint8Array(25).fill(1); for (var f = 0; f < 5; f++) region[f * 5] = 0;
+  var K2 = { meta: { nc: 5, nr: 5 }, region: region };
+  ok(I.vecinas(K2, 12).length === 9 && I.vecinas(K2, 11).length === 6 && I.vecinas(K2, 4).length === 4, "vecinas: nueve, sin el mar y en la esquina");
+  if (typeof K !== "undefined" && K) {
+    // Un mapa que solo mira los sitios acierta siempre; uno parejo, la mitad de las veces.
+    var marcadas = {}; I.LATERALES.forEach(function (p) { marcadas[K.puntoTierra(p[0], p[1]).i] = 1; });
+    var perfecto = I.comparar(K, function (c) { return { pga: 0.3, lse: marcadas[c.i] ? 9 : 0 }; }), plano = I.comparar(K, function () { return { pga: 0.3, lse: 2 }; });
+    ok(perfecto.sitios === 55 && perfecto.otros === 133 && perfecto.fondo > 0.999, "comparar: mapa perfecto cerca de 1");
+    cerca(plano.fondo, 0.5, 1e-9, "comparar: mapa parejo 0.5"); cerca(plano.contraOtrosCerca, 0.5, 1e-9, "comparar: parejo contra otros 0.5");
+    var lejos = I.comparar(K, function (c) { return c.lat > -0.5 ? { pga: 0.3, lse: null } : null; });
+    ok(lejos.sitios < 55 && lejos.sitios > 0 && Math.abs(lejos.fondo - 0.5) < 1e-9, "comparar: fuera del ShakeMap no cuenta y una celda excluida vale 0");
+  }
+})();
+
 console.log(n + " pruebas, " + fallos + " fallos. Máxima diferencia con OpenQuake: " + maxDif.toExponential(2));
 process.exit(fallos ? 1 : 0);

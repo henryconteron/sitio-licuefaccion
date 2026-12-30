@@ -4,20 +4,21 @@
 var PREFIJO = "sitio-licuefaccion-sw-";
 // «node tests/version.cjs --poner» escribe estas líneas. No se editan a mano.
 /* lista */
-var HUELLA = "96beddd7", VERSION = PREFIJO + "83c6ba8e", ARCHIVOS = [
+var HUELLA = "696d686d", VERSION = PREFIJO + "27d4e68a", ARCHIVOS = [
   "./",
   "index.html",
   "manifest.webmanifest",
-  "css/estilo.css?v=96beddd7",
-  "js/app.js?v=96beddd7",
-  "js/capas.js?v=96beddd7",
-  "js/fichas.js?v=96beddd7",
-  "js/marco.js?v=96beddd7",
-  "js/metodologia.js?v=96beddd7",
-  "js/modelos.js?v=96beddd7",
-  "js/shakemap.js?v=96beddd7",
-  "js/sinconexion.js?v=96beddd7",
-  "js/validacion.js?v=96beddd7",
+  "css/estilo.css?v=696d686d",
+  "js/app.js?v=696d686d",
+  "js/capas.js?v=696d686d",
+  "js/fichas.js?v=696d686d",
+  "js/inventario.js?v=696d686d",
+  "js/marco.js?v=696d686d",
+  "js/metodologia.js?v=696d686d",
+  "js/modelos.js?v=696d686d",
+  "js/shakemap.js?v=696d686d",
+  "js/sinconexion.js?v=696d686d",
+  "js/validacion.js?v=696d686d",
   "data/capas.bin.gz",
   "data/capas.json",
   "img/icono-192.png",

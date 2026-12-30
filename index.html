@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=96beddd7">
+  <link rel="stylesheet" href="css/estilo.css?v=696d686d">
 </head>
 <body data-vista="inicio">
   <header class="cabecera">
@@ -243,6 +243,22 @@
         <div id="val-pedernales"></div>
       </div>
       <div class="tarjeta">
+        <h2>Contra un inventario de campo: Pedernales (2016)</h2>
+        <p>Chunga et al. (2019) recorrieron la zona y anotaron 192 deslizamientos. En 55 sitios vieron desplazamiento lateral, una huella común del suelo licuado. Se miró qué valor les da el mapa frente a cualquier celda de Ecuador sacudida con 0.1 g o más.</p>
+        <div class="tabla"><table>
+          <thead><tr><th>De cada 100 pares, en cuántos gana el sitio</th><th class="num">En su celda</th><th class="num">Con la mejor de las 9 celdas de alrededor</th></tr></thead>
+          <tbody>
+            <tr><td>Esta página (adaptación del USGS)</td><td class="num">60</td><td class="num">65</td></tr>
+            <tr><td>Esta página, modelo costero</td><td class="num">65</td><td class="num">70</td></tr>
+            <tr><td>Producto Ground Failure del USGS, versión 1</td><td class="num">53</td><td class="num">56</td></tr>
+            <tr><td>Solo la aceleración (PGA)</td><td class="num">85</td><td class="num">—</td></tr>
+            <tr><td>Al azar</td><td class="num">50</td><td class="num">50</td></tr>
+          </tbody>
+        </table></div>
+        <p>El mapa sirve para sumar el área de una región y para comparar zonas. Para decir en qué punto se licuará el suelo es débil, aquí y en el producto oficial. Las orillas de los ríos y los rellenos, que aparecen en muchas de sus notas, no se ven en celdas de casi 1 km. Por eso el resultado de cada sitio da también lo que sale en las celdas de al lado.</p>
+        <p class="nota">Con lluvia de 700 mm y nivel freático a 3 m. Repitiendo la cuenta con grupos de sitios vecinos al azar, el 60 va de 51 a 67 y el 65 de 55 a 72. El inventario sigue carreteras y costa. El botón de arriba lo recalcula con tus valores.</p>
+      </div>
+      <div class="tarjeta">
         <h2>Otro sismo: Balao (2023)</h2>
         <p>Mw 6.8 a 68 km de profundidad, 18 de marzo de 2023. Se comparó el mapa de esta página con el producto Ground Failure del USGS (versión 9, abril de 2023), que usa el mismo modelo con sus propias capas.</p>
         <ul>
@@ -263,13 +279,14 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="js/modelos.js?v=96beddd7"></script>
-  <script src="js/capas.js?v=96beddd7"></script>
-  <script src="js/shakemap.js?v=96beddd7"></script>
-  <script src="js/metodologia.js?v=96beddd7"></script>
-  <script src="js/validacion.js?v=96beddd7"></script>
-  <script src="js/marco.js?v=96beddd7"></script>
-  <script src="js/app.js?v=96beddd7"></script>
-  <script src="js/fichas.js?v=96beddd7"></script>
-  <script src="js/sinconexion.js?v=96beddd7"></script>
+  <script src="js/modelos.js?v=696d686d"></script>
+  <script src="js/capas.js?v=696d686d"></script>
+  <script src="js/shakemap.js?v=696d686d"></script>
+  <script src="js/inventario.js?v=696d686d"></script>
+  <script src="js/metodologia.js?v=696d686d"></script>
+  <script src="js/validacion.js?v=696d686d"></script>
+  <script src="js/marco.js?v=696d686d"></script>
+  <script src="js/app.js?v=696d686d"></script>
+  <script src="js/fichas.js?v=696d686d"></script>
+  <script src="js/sinconexion.js?v=696d686d"></script>
 </body></html>

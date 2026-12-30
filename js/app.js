@@ -237,6 +237,22 @@
     };
   }
 
+  // Lo que da el modelo elegido en las celdas de al lado, con su propio terreno. El sitio puede caer junto al
+  // valle o al relleno donde sí hay suelo blando, y una celda de casi 1 km no lo distingue.
+  function vecindad() {
+    var st = K && sitioActual(), sa = sacudidaEn(S.lon, S.lat);
+    if (!st || st.fuera || !sa || sa.fuera || !window.INVENTARIO) return null;
+    var P = [], L = [];
+    window.INVENTARIO.vecinas(K, st.celda.i).forEach(function (i) {
+      var c = K.celda(i), a = S.modo === "shakemap" ? sacudidaEn(c.lon, c.lat) : sa;
+      if (!a || a.fuera) return;
+      var z = evaluar({ vs30: M.vs30Pendiente(c.grad, "activo", S.vsmodo).vs30, dr: c.drio, dc: c.dcosta, dw: Math.min(c.drio, c.dcosta), pend: M.gradosDeGradiente(c.grad) }, a)[S.modelo];
+      if (z.P !== null) { P.push(z.P); L.push(z.LSE); }
+    });
+    if (P.length < 2) return null;
+    return { n: P.length, P: [Math.min.apply(null, P), Math.max.apply(null, P)], LSE: [Math.min.apply(null, L), Math.max.apply(null, L)] };
+  }
+
   // ---------------------------------------------------------------- formulario
   function aFormulario() {
     $("s-costa").checked = S.costa;
@@ -345,6 +361,8 @@
       h += "<p class='nota'>Adaptación local · " + esc($("o-topes").selectedOptions[0].textContent) +
         ". Lluvia efectiva " + r.usgs.precipUsada + " mm. PGV " + f(r.usgs.pgvUsada, 2) +
         " cm/s antes de aplicar el factor " + f(r.usgs.factor, 4) + ". El corte de 3 cm/s se aplica antes de escalar.</p>";
+      var v = vecindad();
+      if (v) h += "<p>En las " + v.n + " celdas evaluables de alrededor, contando la del sitio, la probabilidad del modelo marcado va de " + probabilidad(v.P[0]) + " a " + probabilidad(v.P[1]) + " y el área licuada de " + pct(v.LSE[0]) + " a " + pct(v.LSE[1]) + ". Mira las dos cifras: en Pedernales 2016 el modelo acertó más con el valor mayor de los alrededores que con el de la celda exacta.</p>";
       if (r[S.modelo].P !== null) h += sensibilidad(st, sa);
     }
     h += "<p><a class='boton suave mini' href='" + esc(enlaceEscenario(st)) + "' target='_blank' rel='noopener'>Abrir este sitio en el escenario sísmico</a></p>";
@@ -811,7 +829,7 @@
 
   // ---------------------------------------------------------------- lo que usan las fichas y el informe
   window.Suelo = {
-    estado: function () { return S; }, abrirPanel: abrir, capas: function () { return K; }, valido: validar, sitio: function () { return K && validar() ? sitioActual() : null; }, sacudida: function () { return sacudidaEn(S.lon, S.lat); }, sacudidaEn: sacudidaEn, evaluar: evaluar, sensibilidad: filasSensibles, NOMBRES: NOMBRES, CORTES: CORTES, evento: function () { return SM; }, identidad: identidad, pct: pct,
+    estado: function () { return S; }, abrirPanel: abrir, capas: function () { return K; }, valido: validar, sitio: function () { return K && validar() ? sitioActual() : null; }, sacudida: function () { return sacudidaEn(S.lon, S.lat); }, sacudidaEn: sacudidaEn, evaluar: evaluar, sensibilidad: filasSensibles, vecindad: vecindad, NOMBRES: NOMBRES, CORTES: CORTES, evento: function () { return SM; }, identidad: identidad, pct: pct,
     // Cambia un dato, anota que lo puso la persona y vuelve a calcular.
     medida: medida, supuestos: supuestos, origen: origen, avisoEscenario: avisoEscenario,
     cambiar: function (que, hacer) {

@@ -54,7 +54,7 @@ El segundo comando ejecuta 19 pruebas sintéticas de lectura, exclusiones y áre
 
 El cuarto comando lee mallas con los rótulos de ShakeMap 3.5. El tercero comprueba los topes, las dos ecuaciones, la selección de costa, la proyección, la máscara y la integridad del binario.
 
-El primer comando ejecuta 114 comprobaciones (Node 18 o más nuevo).
+El primer comando ejecuta 124 comprobaciones (Node 18 o más nuevo).
 
 - Tabla de Wald y Allen (2007) cotejada con la tabla 2 de Allen y Wald (2007, USGS OFR 2007-1357), con sus bordes.
 - Coeficientes de Zhu et al. (2017) cotejados con la tabla 3 y la ecuación 2 del artículo.
@@ -62,6 +62,17 @@ El primer comando ejecuta 114 comprobaciones (Node 18 o más nuevo).
 - Cortes de los modelos (PGV < 3 cm/s, Vs30 > 620 m/s, PGA < 0.1 g, pendiente > 5°), topes de lluvia (1700 mm de Rashidian y Baise, 2020, o 1700 mm y 150 cm/s efectivos de GEM 3.24.0), monotonía, conversión PGA→PGV y lectura de las capas en lugares conocidos.
 
 La validación, al final de Cómo se calcula, repite la comparación con OpenQuake en el navegador y, con el ShakeMap del sismo de Pedernales (2016), compara con los sitios donde se observó licuefacción (EEFIT, 2018), con el área total que estimó el USGS (2 534 km²) para varias combinaciones de lluvia y nivel freático, y con el Vs30 que usó el ShakeMap (con el punto medio y con la interpolación dentro de cada rango). También compara con el sismo de Balao de 2023: 451 km² aquí contra 392 del USGS en las mismas celdas.
+
+El inventario de campo de Chunga et al. (2019) tiene 55 sitios con desplazamiento lateral en el sismo de Pedernales (188 deslizamientos sin contar repetidos). Área bajo la curva ROC del área licuada del modelo:
+
+| Mapa | Frente a cualquier celda con PGA ≥ 0.1 g | Con la mejor de las 9 celdas de alrededor |
+| --- | --- | --- |
+| Esta página, adaptación del USGS | 0.60 (0.51–0.67) | 0.65 (0.55–0.72) |
+| Esta página, modelo costero | 0.65 | 0.70 |
+| Ground Failure del USGS, versión 1 | 0.53 | 0.56 |
+| Solo la PGA | 0.85 | — |
+
+Los intervalos (95 %) salen de remuestrear 27 grupos de sitios vecinos. El mapa sirve para sumar el área de una región y comparar zonas; para señalar el punto exacto es débil. `js/inventario.js` guarda los sitios y la cuenta, y el botón de la validación la repite en el navegador.
 
 ## Límites
 
@@ -106,6 +117,7 @@ js/shakemap.js        lectura del grid.xml del USGS
 js/app.js             interfaz y mapa
 js/fichas.js          preguntas, dibujos e informe
 js/marco.js           inicio, fichas e informe: piezas comunes con mis otras herramientas
+js/inventario.js      sitios de campo de 2016 (Chunga et al., 2019, CC BY 4.0) y su comparación
 js/validacion.js      validación, dentro de Cómo se calcula
 js/metodologia.js     metodología
 data/                 capas precalculadas
@@ -118,6 +130,7 @@ vendor/letras/        Fredoka y Nunito Sans (SIL OFL 1.1)
 ## Datos y licencias
 
 - Código bajo licencia [MIT](LICENSE).
+- Los sitios de `js/inventario.js` son de [Chunga et al. (2019)](https://doi.org/10.3390/geosciences9090371), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se pasaron de UTM a grados y se quitaron cuatro registros repetidos.
 - Relieve: AWS Terrain Tiles (Tilezen), en tierra derivado de SRTM (NASA y USGS), de uso libre con atribución.
 - Costa y países: Natural Earth, dominio público.
 - ShakeMap del USGS se descarga para el evento elegido o se lee del archivo local.

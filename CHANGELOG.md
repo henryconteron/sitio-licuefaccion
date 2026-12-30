@@ -4,6 +4,8 @@ Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anter
 
 ## Sin publicar
 
+- Contraste con un inventario de campo del sismo de Pedernales (Chunga et al., 2019): 55 desplazamientos laterales. El mapa los distingue poco del resto del terreno sacudido (0.60 de área bajo la curva; 0.53 el producto del USGS). Está al final de «Cómo se calcula» y se puede repetir con tus valores.
+- El resultado de un sitio dice también entre qué probabilidades se mueven las celdas de al lado, y el informe avisa si un paso cambia la respuesta. Los cálculos no cambian.
 - Segundo sismo de comparación: Balao, 2023 (Mw 6.8). En las celdas donde el USGS calcula, esta página da 451 km² licuados contra 392. Los cálculos no cambian. La comparación está al final de «Cómo se calcula».
 
 ## 2026-12-29

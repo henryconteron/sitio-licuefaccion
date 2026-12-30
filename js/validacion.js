@@ -140,6 +140,7 @@
                dr: K.drio[i] / 10, dc: K.dcosta[i] / 10, ac: area0 * Math.cos(lat * Math.PI / 180) });
     }
     if (!C.length) return h + "<p class='aviso'>Sin cobertura del ShakeMap en los centros de celda de Ecuador. No se puede comparar el área.</p>";
+    if (window.INVENTARIO) h += inventario(g);
     var mw = g.evento.mw, opc = M.opcionesTopes(S.topes, S.p5);
     function htot(precip, wtd, modo) {
       var H = { u: 0, g: 0, c: 0 };
@@ -198,6 +199,29 @@
     h += "<p>En " + A.n.toLocaleString("es") + " celdas de Ecuador; el " + pct(A.pcl) + " cae en el mismo rango de pendiente de Wald y Allen que el Vs30 del USGS.</p>";
     h += "<p class='nota'>El Vs30 del ShakeMap viene del mapa global del USGS, que en lugares sin mapas locales también parte de la pendiente; las diferencias reflejan sobre todo el modelo de elevación y la forma de asignar el valor dentro de cada rango.</p>";
     return h;
+  }
+  // Los 55 desplazamientos laterales de Chunga et al. (2019) contra el resto del terreno sacudido.
+  function inventario(g) {
+    var M = ctx.M, SH = ctx.SH, S = ctx.S(), I = window.INVENTARIO, opc = M.opcionesTopes(S.topes, S.p5), h = "", u = null;
+    function valor(modelo) {
+      return function (c) {
+        var a = SH.valor(g, "pga", c.lon, c.lat); if (a === null) return null;
+        var b = { pgv: SH.valor(g, "pgv", c.lon, c.lat), pga: a, mw: g.evento.mw, vs30: M.vs30Pendiente(c.grad, "activo", S.vsmodo).vs30, precip: S.precip, wtd: S.wtd,
+                  dw: Math.min(c.drio, c.dcosta), dr: c.drio, dc: c.dcosta, pendiente: M.gradosDeGradiente(c.grad) };
+        return { pga: a, lse: (modelo === "usgs" ? M.usgs(b, opc) : modelo === "general" ? M.zhuGeneral(b) : M.zhuCostero(b)).LSE };
+      };
+    }
+    function de100(x) { return isFinite(x) ? Math.round(100 * x) : "—"; }
+    [["usgs", "Adaptación local del USGS"], ["general", "Zhu et al. (2017), general"], ["costero", "Zhu et al. (2017), costero"]].forEach(function (k) {
+      var r = I.comparar(ctx.capas, valor(k[0])); if (k[0] === "usgs") u = r;
+      h += "<tr><td>" + k[1] + "</td><td class='num'>" + de100(r.fondo) + "</td><td class='num'>" + de100(r.fondoCerca) + "</td><td class='num'>" + de100(r.contraOtros) + "</td><td class='num'>" + de100(r.contraOtrosCerca) + "</td></tr>";
+    });
+    if (!u.sitios || !u.celdas) return "";
+    return "<h3>Contra un inventario de campo</h3><p>Se comparan " + u.sitios + " desplazamientos laterales anotados en el campo (<a href='https://doi.org/10.3390/geosciences9090371'>Chunga et al., 2019</a>) con las " + u.celdas.toLocaleString("es") +
+      " celdas de Ecuador sacudidas con 0.1 g o más, y con los otros " + u.otros + " deslizamientos del mismo inventario. La cifra dice en cuántos de cada 100 pares el modelo le da más área licuada al sitio con desplazamiento lateral. Al azar serían 50.</p>" +
+      "<div class='tabla'><table><thead><tr><th>Modelo</th><th class='num'>Frente a cualquier celda</th><th class='num'>Con la mejor de las 9 celdas</th><th class='num'>Frente a otros deslizamientos</th><th class='num'>Con la mejor de las 9 celdas</th></tr></thead><tbody>" + h + "</tbody></table></div>" +
+      "<p>La sacudida sola (PGA) da " + de100(u.fondoPga) + " de 100 frente a cualquier celda: buena parte del acierto viene de estar cerca de la ruptura. El modelo dice poco sobre el punto exacto.</p>" +
+      "<p class='nota'>El inventario sigue carreteras y costa, y no todo desplazamiento lateral prueba licuefacción. Un sitio sin anotar no es un sitio sin daño.</p>";
   }
   function claseDeVs(v) {
     var c = [180, 240, 300, 360, 490, 620, 760], i = 0;
