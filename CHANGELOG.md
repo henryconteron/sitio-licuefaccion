@@ -2,7 +2,7 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
-## Sin publicar
+## 2026-12-30
 
 - Ficha nueva, **Tu perforación**. Con los golpes SPT, los finos y el nivel del agua da el factor de seguridad de cada capa y el índice LPI. Método de Boulanger e Idriss (2014), comprobado con sus 254 casos de campo: marca 127 de 133 sitios que se licuaron y 30 de 118 que no. Es lo que permite hablar de un punto; el mapa sigue sirviendo para comparar zonas. Los cálculos anteriores no cambian.
 - Contraste con un inventario de campo del sismo de Pedernales (Chunga et al., 2019): 55 desplazamientos laterales. El mapa los distingue poco del resto del terreno sacudido (0.60 de área bajo la curva; 0.53 el producto del USGS). Está al final de «Cómo se calcula» y se puede repetir con tus valores.
